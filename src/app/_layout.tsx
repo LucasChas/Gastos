@@ -1,5 +1,6 @@
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useMemo } from 'react';
 import { LoadingView } from '../presentation/components/ui';
 import { AppProviders, useSession } from '../presentation/providers/AppProviders';
 import { useTheme } from '../presentation/theme/theme';
@@ -8,16 +9,33 @@ function RootNavigator() {
   const { status } = useSession();
   const { colors, isDark } = useTheme();
 
+  // El tema de navegación sigue la preferencia elegida en Ajustes (no sólo el sistema).
+  const navTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: colors.accent,
+        background: colors.background,
+        card: colors.surface,
+        text: colors.textPrimary,
+        border: colors.border,
+      },
+    };
+  }, [isDark, colors]);
+
   if (status === 'loading') return <LoadingView />;
 
   return (
-    <>
+    <NavigationThemeProvider value={navTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
+          headerStyle: { backgroundColor: colors.background },
+          headerShadowVisible: false,
           headerTintColor: colors.accent,
-          headerTitleStyle: { color: colors.textPrimary },
+          headerTitleStyle: { color: colors.textPrimary, fontWeight: '700' },
           contentStyle: { backgroundColor: colors.background },
         }}
       >
@@ -33,7 +51,7 @@ function RootNavigator() {
           <Stack.Screen name="expense/[id]" options={{ presentation: 'modal', title: 'Editar gasto' }} />
         </Stack.Protected>
       </Stack>
-    </>
+    </NavigationThemeProvider>
   );
 }
 

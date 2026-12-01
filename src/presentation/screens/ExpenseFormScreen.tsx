@@ -1,14 +1,16 @@
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Category } from '../../domain/entities/Category';
 import type { Expense, ExpenseStatus } from '../../domain/entities/Expense';
-import { PAYMENT_METHOD_TYPE_LABEL } from '../../domain/entities/PaymentMethod';
+import { PAYMENT_METHOD_TYPE_LABEL, type PaymentMethod } from '../../domain/entities/PaymentMethod';
 import { ValidationError } from '../../domain/errors';
 import { Period } from '../../domain/value-objects/Period';
 import { parseAmount } from '../../domain/value-objects/parseAmount';
 import { DateField } from '../components/DateField';
-import { Button, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
+import { categoryIconName, Icon, PAYMENT_METHOD_ICONS } from '../components/Icon';
+import { Button, Card, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
 import { todayISO } from '../format';
 import { useCatalog, useExpense, useExpenseMutations } from '../hooks/useExpenses';
 import { useSelectedPeriod } from '../providers/AppProviders';
@@ -16,14 +18,48 @@ import { makeStyles, spacing, useTheme } from '../theme/theme';
 
 const useStyles = makeStyles((c) => ({
   screen: { flex: 1, backgroundColor: c.background },
-  content: { padding: spacing.lg, paddingBottom: 48 },
-  amountInput: { fontSize: 28, fontWeight: '800', minHeight: 60, fontVariant: ['tabular-nums'] },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  content: { padding: spacing.lg, paddingBottom: 32, gap: spacing.lg },
+  amountBlock: { alignItems: 'center', paddingTop: spacing.lg, paddingBottom: spacing.sm },
+  amountLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
+  amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs },
+  currency: { fontSize: 34, fontWeight: '700', color: c.textTertiary, marginRight: 6 },
+  amountInput: {
+    fontSize: 46,
+    fontWeight: '800',
+    letterSpacing: -1,
+    color: c.textPrimary,
+    minWidth: 80,
+    maxWidth: 260,
+    flexShrink: 1,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    paddingVertical: 0,
+  },
+  amountError: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  amountErrorText: { color: c.increase, fontSize: 12, fontWeight: '500' },
+  cardTitle: { fontSize: 12, fontWeight: '700', color: c.textTertiary, letterSpacing: 0.6, marginBottom: spacing.lg },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.xl },
+  switchIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: c.accentMuted, alignItems: 'center', justifyContent: 'center' },
   switchText: { flex: 1 },
   switchTitle: { fontSize: 15, fontWeight: '600', color: c.textPrimary },
-  switchHint: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
-  sourceNote: { fontSize: 12, color: c.textSecondary, marginBottom: spacing.lg },
-  actions: { gap: spacing.md, marginTop: spacing.sm },
+  switchHint: { fontSize: 12, color: c.textSecondary, marginTop: 2, lineHeight: 17 },
+  sourceNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: c.accentMuted,
+    borderRadius: 12,
+    padding: spacing.md,
+  },
+  sourceNoteText: { fontSize: 13, color: c.accent, flex: 1, fontWeight: '500' },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+    backgroundColor: c.background,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
+  },
 }));
 
 interface FormState {
@@ -52,53 +88,84 @@ function initialDate(period: Period) {
   return Period.parse(today).equals(period) ? today : period.toISODate();
 }
 
+/** Estado inicial: vacío al crear, o con los datos del gasto al editar. */
+function initialForm(existing: Expense | null, categories: Category[], period: Period): FormState {
+  if (!existing) {
+    return {
+      concept: '',
+      amount: '',
+      expenseDate: initialDate(period),
+      rootCategoryId: null,
+      categoryId: null,
+      paymentMethodId: null,
+      status: 'pending',
+      notes: '',
+      makeRecurring: false,
+    };
+  }
+  const cat = categories.find((c) => c.id === existing.categoryId);
+  return {
+    concept: existing.concept,
+    amount: String(existing.amount).replace('.', ','),
+    expenseDate: existing.expenseDate,
+    rootCategoryId: cat?.parentId ?? cat?.id ?? null,
+    categoryId: existing.categoryId,
+    paymentMethodId: existing.paymentMethodId,
+    status: existing.status,
+    notes: existing.notes ?? '',
+    makeRecurring: false,
+  };
+}
+
+const EMPTY_CATALOG: { categories: Category[]; paymentMethods: PaymentMethod[] } = { categories: [], paymentMethods: [] };
+
 /** Formulario de carga rápida. Sin `expenseId` crea; con `expenseId` edita. */
 export function ExpenseFormScreen({ expenseId }: { expenseId?: string }) {
-  const s = useStyles();
-  const { colors } = useTheme();
-  const router = useRouter();
   const { period } = useSelectedPeriod();
   const catalog = useCatalog();
   const existing = useExpense(expenseId);
+
+  if (catalog.isLoading || (expenseId && existing.isLoading)) return <LoadingView />;
+
+  const data = catalog.data ?? EMPTY_CATALOG;
+  const expense = existing.data ?? null;
+  return (
+    <ExpenseForm
+      key={expense?.id ?? 'new'}
+      expenseId={expenseId}
+      existing={expense}
+      catalog={data}
+      initial={initialForm(expense, data.categories, period)}
+    />
+  );
+}
+
+function ExpenseForm({
+  expenseId,
+  existing,
+  catalog,
+  initial,
+}: {
+  expenseId?: string;
+  existing: Expense | null;
+  catalog: { categories: Category[]; paymentMethods: PaymentMethod[] };
+  initial: FormState;
+}) {
+  const s = useStyles();
+  const { colors, seriesColor } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { register, update, remove } = useExpenseMutations();
   const isEdit = Boolean(expenseId);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  const [form, setForm] = useState<FormState>({
-    concept: '',
-    amount: '',
-    expenseDate: initialDate(period),
-    rootCategoryId: null,
-    categoryId: null,
-    paymentMethodId: null,
-    status: 'pending',
-    notes: '',
-    makeRecurring: false,
-  });
+  const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
-  const categories = catalog.data?.categories ?? [];
+  const { categories } = catalog;
   const roots = useMemo(() => categories.filter((c) => !c.parentId), [categories]);
   const childrenOf = (rootId: string | null) => (rootId ? categories.filter((c) => c.parentId === rootId) : []);
-
-  // Cargar datos al editar
-  useEffect(() => {
-    const e = existing.data;
-    if (!e || categories.length === 0) return;
-    const cat = categories.find((c) => c.id === e.categoryId);
-    setForm({
-      concept: e.concept,
-      amount: String(e.amount).replace('.', ','),
-      expenseDate: e.expenseDate,
-      rootCategoryId: cat?.parentId ?? cat?.id ?? null,
-      categoryId: e.categoryId,
-      paymentMethodId: e.paymentMethodId,
-      status: e.status,
-      notes: e.notes ?? '',
-      makeRecurring: false,
-    });
-  }, [existing.data, categories]);
 
   const selectRoot = (root: Category) => {
     const hasChildren = childrenOf(root.id).length > 0;
@@ -169,8 +236,6 @@ export function ExpenseFormScreen({ expenseId }: { expenseId?: string }) {
     ]);
   };
 
-  if (catalog.isLoading || (isEdit && existing.isLoading)) return <LoadingView />;
-
   const children = childrenOf(form.rootCategoryId);
   const saving = register.isPending || update.isPending;
 
@@ -178,89 +243,128 @@ export function ExpenseFormScreen({ expenseId }: { expenseId?: string }) {
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: isEdit ? 'Editar gasto' : 'Nuevo gasto' }} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        {existing.data && existing.data.sourceType !== 'manual' ? (
-          <Text style={s.sourceNote}>
-            Origen: {SOURCE_LABEL[existing.data.sourceType]}
-            {existing.data.isEstimated ? ' · monto estimado, confirmalo con la factura' : ''}
-          </Text>
+        {existing && existing.sourceType !== 'manual' ? (
+          <View style={s.sourceNote}>
+            <Icon name="info" size={16} color={colors.accent} />
+            <Text style={s.sourceNoteText}>
+              {SOURCE_LABEL[existing.sourceType]}
+              {existing.isEstimated ? ' · monto estimado, confirmalo con la factura' : ''}
+            </Text>
+          </View>
         ) : null}
 
-        <Field label="Monto" error={errors.amount}>
-          <TextField
-            value={form.amount}
-            onChangeText={(v) => set('amount', v)}
-            placeholder="$ 0"
-            keyboardType="decimal-pad"
-            autoFocus={!isEdit}
-            error={Boolean(errors.amount)}
-            style={s.amountInput}
-            accessibilityLabel="Monto"
-          />
-        </Field>
-
-        <Field label="Categoría" error={errors.categoryId}>
-          <ChipGroup>
-            {roots.map((c) => (
-              <Chip key={c.id} label={c.name} icon={c.icon} selected={form.rootCategoryId === c.id} onPress={() => selectRoot(c)} />
-            ))}
-          </ChipGroup>
-          {children.length > 0 ? (
-            <View style={{ marginTop: spacing.sm }}>
-              <ChipGroup>
-                {children.map((c) => (
-                  <Chip key={c.id} label={c.name} icon={c.icon} selected={form.categoryId === c.id} onPress={() => selectChild(c)} />
-                ))}
-              </ChipGroup>
+        <View style={s.amountBlock}>
+          <Text style={s.amountLabel}>Monto</Text>
+          <View style={s.amountRow}>
+            <Text style={s.currency}>$</Text>
+            <TextInput
+              value={form.amount}
+              onChangeText={(v) => set('amount', v)}
+              placeholder="0"
+              placeholderTextColor={colors.textTertiary}
+              selectionColor={colors.accent}
+              keyboardType="decimal-pad"
+              autoFocus={!isEdit}
+              style={[s.amountInput, Platform.OS === 'web' &&
+                  ({ outlineStyle: 'none', width: Math.min(260, Math.max(1, form.amount.length) * 28 + 12) } as object)]}
+              accessibilityLabel="Monto"
+            />
+          </View>
+          {errors.amount ? (
+            <View style={s.amountError}>
+              <Icon name="alert-circle" size={13} color={colors.increase} />
+              <Text style={s.amountErrorText}>{errors.amount}</Text>
             </View>
           ) : null}
-        </Field>
+        </View>
 
-        <Field label="Concepto" error={errors.concept}>
-          <TextField
-            value={form.concept}
-            onChangeText={(v) => set('concept', v)}
-            placeholder="Ej.: Luz - Edenor, Supermercado, ABL"
-            maxLength={120}
-            error={Boolean(errors.concept)}
-            returnKeyType="next"
-          />
-        </Field>
+        <Card>
+          <Text style={s.cardTitle}>DETALLE</Text>
+          <Field label="Categoría" error={errors.categoryId}>
+            <ChipGroup>
+              {roots.map((c) => (
+                <Chip
+                  key={c.id}
+                  label={c.name}
+                  icon={categoryIconName(c)}
+                  iconColor={seriesColor(c.color)}
+                  selected={form.rootCategoryId === c.id}
+                  onPress={() => selectRoot(c)}
+                />
+              ))}
+            </ChipGroup>
+            {children.length > 0 ? (
+              <View style={{ marginTop: spacing.md }}>
+                <ChipGroup>
+                  {children.map((c) => (
+                    <Chip
+                      key={c.id}
+                      label={c.name}
+                      icon={categoryIconName(c)}
+                      iconColor={seriesColor(c.color)}
+                      selected={form.categoryId === c.id}
+                      onPress={() => selectChild(c)}
+                    />
+                  ))}
+                </ChipGroup>
+              </View>
+            ) : null}
+          </Field>
 
-        <Field label="Fecha" error={errors.expenseDate}>
-          <DateField value={form.expenseDate} onChange={(v) => set('expenseDate', v)} />
-        </Field>
+          <Field label="Concepto" error={errors.concept}>
+            <TextField
+              value={form.concept}
+              onChangeText={(v) => set('concept', v)}
+              placeholder="Ej.: Luz - Edenor, Supermercado, ABL"
+              maxLength={120}
+              error={Boolean(errors.concept)}
+              returnKeyType="next"
+            />
+          </Field>
 
-        <Field label="Medio de pago">
-          <ChipGroup scroll>
-            {(catalog.data?.paymentMethods ?? []).map((m) => (
-              <Chip
-                key={m.id}
-                label={m.name}
-                icon={m.type === 'credit_card' ? '💳' : m.type === 'cash' ? '💵' : '🏦'}
-                selected={form.paymentMethodId === m.id}
-                onPress={() => set('paymentMethodId', form.paymentMethodId === m.id ? null : m.id)}
-              />
-            ))}
-          </ChipGroup>
-          {catalog.data?.paymentMethods.length === 0 ? (
-            <Text style={s.switchHint}>Agregá tarjetas en Ajustes ({PAYMENT_METHOD_TYPE_LABEL.credit_card}).</Text>
-          ) : null}
-        </Field>
+          <Field label="Fecha" error={errors.expenseDate}>
+            <DateField value={form.expenseDate} onChange={(v) => set('expenseDate', v)} />
+          </Field>
+        </Card>
 
-        <Field label="Estado">
-          <SegmentedControl
-            value={form.status}
-            onChange={(v) => set('status', v)}
-            options={[
-              { value: 'pending', label: '○ Pendiente' },
-              { value: 'paid', label: '✓ Pagado' },
-            ]}
-          />
-        </Field>
+        <Card>
+          <Text style={s.cardTitle}>PAGO</Text>
+          <Field label="Medio de pago">
+            <ChipGroup scroll>
+              {(catalog.paymentMethods).map((m) => (
+                <Chip
+                  key={m.id}
+                  label={m.name}
+                  icon={PAYMENT_METHOD_ICONS[m.type]}
+                  selected={form.paymentMethodId === m.id}
+                  onPress={() => set('paymentMethodId', form.paymentMethodId === m.id ? null : m.id)}
+                />
+              ))}
+            </ChipGroup>
+            {catalog.paymentMethods.length === 0 ? (
+              <Text style={s.switchHint}>Agregá tarjetas en Ajustes ({PAYMENT_METHOD_TYPE_LABEL.credit_card}).</Text>
+            ) : null}
+          </Field>
 
-        {!isEdit ? (
-          <Field label="Repetición">
+          <Field label="Estado">
+            <SegmentedControl
+              value={form.status}
+              onChange={(v) => set('status', v)}
+              options={[
+                { value: 'pending', label: 'Pendiente', icon: 'clock' },
+                { value: 'paid', label: 'Pagado', icon: 'check' },
+              ]}
+            />
+          </Field>
+        </Card>
+
+        <Card>
+          <Text style={s.cardTitle}>OPCIONES</Text>
+          {!isEdit ? (
             <View style={s.switchRow}>
+              <View style={s.switchIcon}>
+                <Icon name="repeat" size={18} color={colors.accent} />
+              </View>
               <View style={s.switchText}>
                 <Text style={s.switchTitle}>Recurrente mensual</Text>
                 <Text style={s.switchHint}>Se pre-carga cada mes con el último monto, listo para completar.</Text>
@@ -269,27 +373,28 @@ export function ExpenseFormScreen({ expenseId }: { expenseId?: string }) {
                 value={form.makeRecurring}
                 onValueChange={(v) => set('makeRecurring', v)}
                 trackColor={{ true: colors.accent, false: colors.border }}
+                thumbColor="#FFFFFF"
                 accessibilityLabel="Recurrente mensual"
               />
             </View>
+          ) : null}
+
+          <Field label="Notas (opcional)">
+            <TextField
+              value={form.notes}
+              onChangeText={(v) => set('notes', v)}
+              placeholder="Nro. de factura, observaciones…"
+              multiline
+              style={{ minHeight: 88, paddingTop: spacing.md, textAlignVertical: 'top' }}
+            />
           </Field>
-        ) : null}
-
-        <Field label="Notas (opcional)">
-          <TextField
-            value={form.notes}
-            onChangeText={(v) => set('notes', v)}
-            placeholder="Nro. de factura, observaciones…"
-            multiline
-            style={{ minHeight: 80, paddingTop: spacing.md, textAlignVertical: 'top' }}
-          />
-        </Field>
-
-        <View style={s.actions}>
-          <Button label={isEdit ? 'Guardar cambios' : 'Guardar gasto'} onPress={save} loading={saving} />
-          {isEdit ? <Button label="Eliminar" variant="danger" onPress={confirmDelete} loading={remove.isPending} /> : null}
-        </View>
+        </Card>
       </ScrollView>
+
+      <View style={[s.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+        <Button label={isEdit ? 'Guardar cambios' : 'Guardar gasto'} icon="check" onPress={save} loading={saving} />
+        {isEdit ? <Button label="Eliminar gasto" icon="trash-2" variant="danger" onPress={confirmDelete} loading={remove.isPending} /> : null}
+      </View>
     </KeyboardAvoidingView>
   );
 }

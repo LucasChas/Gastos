@@ -1,55 +1,57 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { DashboardExpenseItem } from '../../application/use-cases/GetMonthlyDashboard';
 import { ExpenseRow } from '../components/ExpenseRow';
+import { CategoryBadge, Icon } from '../components/Icon';
 import { MonthSelector } from '../components/MonthSelector';
 import { MonthSummaryCard } from '../components/MonthSummaryCard';
-import { Button, Card, EmptyState, LoadingView, SectionHeader, SegmentedControl } from '../components/ui';
-import { VariationBadge } from '../components/VariationBadge';
+import {
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  LoadingView,
+  ScreenHeader,
+  SectionHeader,
+  SegmentedControl,
+} from '../components/ui';
 import { formatMoney } from '../format';
 import { useAutoPrepareRecurring, useExpenseMutations, useMonthlyDashboard } from '../hooks/useExpenses';
 import { useHousehold, useSelectedPeriod } from '../providers/AppProviders';
-import { makeStyles, radius, spacing, useTheme } from '../theme/theme';
+import { makeStyles, spacing, useTheme } from '../theme/theme';
 
 type ViewMode = 'category' | 'chronological';
 
 const useStyles = makeStyles((c) => ({
   screen: { flex: 1, backgroundColor: c.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 120 },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 120 },
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: spacing.md,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: c.border,
     gap: spacing.sm,
   },
-  groupTitle: { fontSize: 14, fontWeight: '700', color: c.textPrimary, flex: 1 },
-  groupTotal: { fontSize: 14, fontWeight: '700', color: c.textPrimary, fontVariant: ['tabular-nums'] },
-  divider: { height: 1, backgroundColor: c.border },
+  groupTitle: { fontSize: 13, fontWeight: '700', color: c.textSecondary, flex: 1 },
+  groupTotal: { fontSize: 13, fontWeight: '700', color: c.textSecondary, fontVariant: ['tabular-nums'] },
+  divider: { height: 1, backgroundColor: c.border, marginLeft: 56 },
   fab: {
     position: 'absolute',
-    right: spacing.lg,
-    backgroundColor: c.accent,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.xl,
-    height: 56,
+    right: spacing.lg + 4,
+    bottom: spacing.lg + 4,
+    backgroundColor: c.accentStrong,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    shadowColor: c.accentStrong,
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
-  fabText: { color: c.textOnAccent, fontSize: 16, fontWeight: '700' },
-  link: { color: c.accent, fontWeight: '600', fontSize: 13 },
   error: { color: c.increase, textAlign: 'center' },
 }));
 
@@ -57,7 +59,6 @@ export function DashboardScreen() {
   const s = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const household = useHousehold();
   const { period, setPeriod } = useSelectedPeriod();
   const [mode, setMode] = useState<ViewMode>('category');
@@ -88,6 +89,21 @@ export function DashboardScreen() {
         contentContainerStyle={s.content}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={colors.accent} />}
       >
+        <View style={{ marginHorizontal: -spacing.lg }}>
+          <ScreenHeader
+            eyebrow={household.name}
+            title="Mis gastos"
+            right={
+              <IconButton
+                icon="refresh-cw"
+                label="Pre-cargar gastos fijos del mes"
+                onPress={() => prepareRecurring.mutate(period)}
+                disabled={prepareRecurring.isPending}
+              />
+            }
+          />
+        </View>
+
         <MonthSelector period={period} onChange={setPeriod} />
 
         {isLoading || !data ? (
@@ -97,47 +113,35 @@ export function DashboardScreen() {
             <MonthSummaryCard summary={data.summary} currency={household.currency} />
 
             <Card>
-              <SectionHeader
-                title="Gastos del mes"
-                subtitle={`${data.summary.count} movimientos`}
-                right={
-                  <Pressable
-                    onPress={() => prepareRecurring.mutate(period)}
-                    disabled={prepareRecurring.isPending}
-                    accessibilityRole="button"
-                    accessibilityLabel="Pre-cargar gastos fijos del mes"
-                    hitSlop={8}
-                  >
-                    <Text style={s.link}>{prepareRecurring.isPending ? 'Cargando…' : '↻ Cargar fijos'}</Text>
-                  </Pressable>
-                }
-              />
+              <SectionHeader title="Movimientos" subtitle={`${data.summary.count} en ${period.label.toLowerCase()}`} />
               <SegmentedControl
                 value={mode}
                 onChange={setMode}
                 options={[
-                  { value: 'category', label: 'Por categoría' },
-                  { value: 'chronological', label: 'Cronológico' },
+                  { value: 'category', label: 'Por categoría', icon: 'grid' },
+                  { value: 'chronological', label: 'Por fecha', icon: 'calendar' },
                 ]}
               />
 
               {data.items.length === 0 ? (
                 <EmptyState
-                  icon="🧾"
+                  icon="inbox"
                   title="Todavía no hay gastos este mes"
-                  text="Cargá tu primer gasto o pre-cargá los gastos fijos (luz, agua, internet…)."
-                  action={<Button label="Cargar gastos fijos" variant="secondary" onPress={() => prepareRecurring.mutate(period)} />}
+                  text="Cargá tu primer gasto o pre-cargá los fijos: luz, agua, internet…"
+                  action={
+                    <Button label="Cargar gastos fijos" icon="refresh-cw" variant="secondary" onPress={() => prepareRecurring.mutate(period)} />
+                  }
                 />
               ) : mode === 'chronological' ? (
                 <View style={{ marginTop: spacing.sm }}>{data.items.map(renderRow)}</View>
               ) : (
                 data.groups.map((group) => (
-                  <View key={group.category?.id ?? 'none'} style={{ marginTop: spacing.sm }}>
+                  <View key={group.category?.id ?? 'none'}>
                     <View style={s.groupHeader}>
+                      <CategoryBadge category={group.category} size={22} />
                       <Text style={s.groupTitle} numberOfLines={1}>
-                        {group.category?.icon} {group.category?.name ?? 'Sin categoría'}
+                        {group.category?.name ?? 'Sin categoría'}
                       </Text>
-                      {group.previousTotal > 0 ? <VariationBadge pct={group.changePct} /> : null}
                       <Text style={s.groupTotal}>{formatMoney(group.total, household.currency)}</Text>
                     </View>
                     {group.items.map(renderRow)}
@@ -150,12 +154,12 @@ export function DashboardScreen() {
       </ScrollView>
 
       <Pressable
-        style={({ pressed }) => [s.fab, { bottom: insets.bottom + spacing.lg, opacity: pressed ? 0.9 : 1 }]}
+        style={({ pressed }) => [s.fab, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}
         onPress={() => router.push('/expense/new')}
         accessibilityRole="button"
         accessibilityLabel="Cargar nuevo gasto"
       >
-        <Text style={s.fabText}>＋ Nuevo gasto</Text>
+        <Icon name="plus" size={28} color={colors.textOnAccent} />
       </Pressable>
     </View>
   );
