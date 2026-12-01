@@ -14,6 +14,8 @@ export type AuthFailureCode =
   | 'rate_limited'
   | 'invalid_email'
   | 'network'
+  | 'email_send_failed'
+  | 'server_error'
   | 'unknown';
 
 /** Error de autenticación con mensaje listo para mostrar al usuario. */

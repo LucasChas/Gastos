@@ -13,11 +13,18 @@ const MESSAGES: Record<AuthFailureCode, string> = {
   rate_limited: 'Hiciste muchos intentos seguidos. Esperá unos minutos y volvé a probar.',
   invalid_email: 'Ese e-mail no es válido.',
   network: 'No hay conexión con el servidor. Revisá tu internet.',
+  email_send_failed:
+    'No pudimos enviar el mail. Probá de nuevo en unos minutos; si sigue pasando, hay que revisar la configuración de correo (SMTP) del proyecto en Supabase.',
+  server_error: 'El servidor tuvo un problema. Probá de nuevo en unos minutos.',
   unknown: 'Algo salió mal. Probá de nuevo en un momento.',
 };
 
-/** Traduce los códigos de Supabase Auth a motivos propios con mensaje en español. */
-function toFailure(error: unknown): AuthFailure {
+/**
+ * Traduce los errores de Supabase Auth a motivos propios con mensaje en español.
+ * `sendsEmail`: la operación envía un mail (alta, reenvío, recuperación); un
+ * error del servidor ahí casi siempre es el envío (SMTP mal configurado).
+ */
+function toFailure(error: unknown, sendsEmail = false): AuthFailure {
   if (!isAuthError(error)) {
     const msg = String((error as Error)?.message ?? '');
     const code: AuthFailureCode = /network|fetch|failed to fetch/i.test(msg) ? 'network' : 'unknown';
@@ -39,6 +46,10 @@ function toFailure(error: unknown): AuthFailure {
   let code = (error.code && byCode[error.code]) || undefined;
   if (!code && error.status === 429) code = 'rate_limited';
   if (!code && /token has expired|invalid/i.test(error.message) && /otp|token/i.test(error.message)) code = 'invalid_code';
+  // supabase-js usa AuthRetryableFetchError tanto para "sin red" (status 0)
+  // como para errores 5xx del servidor: hay que distinguirlos.
+  const status = typeof error.status === 'number' ? error.status : 0;
+  if (!code && status >= 500) code = sendsEmail ? 'email_send_failed' : 'server_error';
   if (!code && error.name === 'AuthRetryableFetchError') code = 'network';
   return new AuthFailure(code ?? 'unknown', MESSAGES[code ?? 'unknown']);
 }
@@ -63,7 +74,7 @@ export class SupabaseAuthService implements AuthService {
 
   async signUp(email: string, password: string) {
     const { data, error } = await this.db.auth.signUp({ email, password });
-    if (error) throw toFailure(error);
+    if (error) throw toFailure(error, true);
     // Con confirmación activa, Supabase no revela si el e-mail ya existe: devuelve
     // un usuario sin identidades. Lo tratamos como "ya existe".
     if (data.user && data.user.identities?.length === 0) {
@@ -79,12 +90,12 @@ export class SupabaseAuthService implements AuthService {
 
   async resendSignupCode(email: string) {
     const { error } = await this.db.auth.resend({ type: 'signup', email });
-    if (error) throw toFailure(error);
+    if (error) throw toFailure(error, true);
   }
 
   async requestPasswordReset(email: string) {
     const { error } = await this.db.auth.resetPasswordForEmail(email);
-    if (error) throw toFailure(error);
+    if (error) throw toFailure(error, true);
   }
 
   async updatePassword(newPassword: string) {
