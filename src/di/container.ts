@@ -18,7 +18,10 @@ import type { AuthService, AuthUser } from '../application/ports/AuthService';
 import { GetMonthlyDashboard } from '../application/use-cases/GetMonthlyDashboard';
 import { GetMonthlyStatistics } from '../application/use-cases/GetMonthlyStatistics';
 import { IngestExpenses } from '../application/use-cases/IngestExpenses';
+import { GetUpcomingDues } from '../application/use-cases/GetUpcomingDues';
 import { ManageExpense } from '../application/use-cases/ManageExpense';
+import type { ReminderScheduler } from '../application/ports/ReminderScheduler';
+import { ExpoReminderScheduler } from '../infrastructure/notifications/ExpoReminderScheduler';
 import { PrepareRecurringExpenses } from '../application/use-cases/PrepareRecurringExpenses';
 import { RegisterManualExpense } from '../application/use-cases/RegisterManualExpense';
 import type {
@@ -75,7 +78,9 @@ export interface Container {
     getMonthlyDashboard: GetMonthlyDashboard;
     getMonthlyStatistics: GetMonthlyStatistics;
     manageExpense: ManageExpense;
+    getUpcomingDues: GetUpcomingDues;
   };
+  reminders: ReminderScheduler;
 }
 
 function supabaseRepositories(): Repositories {
@@ -105,7 +110,11 @@ function demoRepositories(): Repositories {
       getUser: async () => demoUser,
       onChange: () => () => {},
       signIn: async () => {},
-      signUp: async () => {},
+      signUp: async () => ({ needsConfirmation: false }),
+      verifyEmailCode: async () => {},
+      resendSignupCode: async () => {},
+      requestPasswordReset: async () => {},
+      updatePassword: async () => {},
       signOut: async () => {},
     },
   };
@@ -124,6 +133,7 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
 
   return {
     mode,
+    reminders: new ExpoReminderScheduler(),
     repositories,
     adapters,
     useCases: {
@@ -137,6 +147,7 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
       ),
       getMonthlyStatistics: new GetMonthlyStatistics(repositories.expenses, repositories.categories),
       manageExpense: new ManageExpense(repositories.expenses),
+      getUpcomingDues: new GetUpcomingDues(repositories.expenses, repositories.categories),
     },
   };
 }

@@ -2,7 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Expense, ExpenseUpdate } from '../../domain/entities/Expense';
 import type { PaymentMethod } from '../../domain/entities/PaymentMethod';
 import type { RecurringTemplateDraft } from '../../domain/entities/RecurringTemplate';
+import { slugify } from '../../domain/entities/Category';
 import type {
+  CategoryDraft,
   CategoryRepository,
   ExpenseChangeFeed,
   ExpenseRepository,
@@ -116,6 +118,20 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
     return toExpense(row as ExpenseRow);
   }
 
+  async findPendingWithDueDate(householdId: string, fromISO: string, toISO: string): Promise<Expense[]> {
+    const rows = unwrap(
+      await this.table()
+        .select('*')
+        .eq('household_id', householdId)
+        .eq('status', 'pending')
+        .is('deleted_at', null)
+        .gte('due_date', fromISO)
+        .lte('due_date', toISO)
+        .order('due_date'),
+    );
+    return (rows as ExpenseRow[]).map(toExpense);
+  }
+
   async softDelete(id: string): Promise<void> {
     unwrap(await this.table().update({ deleted_at: new Date().toISOString() }).eq('id', id));
   }
@@ -134,6 +150,31 @@ export class SupabaseCategoryRepository implements CategoryRepository {
         .order('sort_order'),
     );
     return (rows as CategoryRow[]).map(toCategory);
+  }
+
+  async create(draft: CategoryDraft) {
+    const base = slugify(draft.name);
+    // El slug es único por hogar: si choca, se agrega un sufijo.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const slug = attempt === 0 ? base : `${base}-${Math.random().toString(36).slice(2, 6)}`;
+      const { data, error } = await this.db
+        .from('categories')
+        .insert({
+          household_id: draft.householdId,
+          parent_id: draft.parentId,
+          slug,
+          name: draft.name.trim(),
+          kind: draft.kind ?? 'variable',
+          icon: draft.icon,
+          color: draft.color,
+          sort_order: 1000,
+        })
+        .select('*')
+        .single();
+      if (!error) return toCategory(data as CategoryRow);
+      if (error.code !== UNIQUE_VIOLATION) throw Object.assign(new Error(error.message), { code: error.code });
+    }
+    throw new Error('Ya existe una categoría con ese nombre.');
   }
 }
 

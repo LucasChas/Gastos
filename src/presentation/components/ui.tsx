@@ -65,6 +65,8 @@ const useStyles = makeStyles((c) => ({
     color: c.textPrimary,
     backgroundColor: c.surface,
   },
+  inputBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2, paddingRight: spacing.sm },
+  inputInner: { flex: 1, minWidth: 0, width: '100%', minHeight: 50, fontSize: 16, color: c.textPrimary, paddingVertical: 0 },
   inputFocused: { borderColor: c.accent },
   inputError: { borderColor: c.increase },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
@@ -239,25 +241,57 @@ export function Field({ label, error, children }: { label: string; error?: strin
 
 const WEB_NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 
-export function TextField({ error, style, onFocus, onBlur, ...props }: TextInputProps & { error?: boolean }) {
+/**
+ * Campo de texto. Con `icon` y/o `right` se dibuja como caja con ícono a la
+ * izquierda y un accesorio a la derecha (ej. mostrar contraseña).
+ */
+export function TextField({
+  error,
+  style,
+  onFocus,
+  onBlur,
+  icon,
+  right,
+  ...props
+}: TextInputProps & { error?: boolean; icon?: IconName; right?: ReactNode }) {
   const s = useStyles();
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const handlers = {
+    onFocus: (e: Parameters<NonNullable<TextInputProps['onFocus']>>[0]) => {
+      setFocused(true);
+      onFocus?.(e);
+    },
+    onBlur: (e: Parameters<NonNullable<TextInputProps['onBlur']>>[0]) => {
+      setFocused(false);
+      onBlur?.(e);
+    },
+  };
+
+  if (!icon && !right) {
+    return (
+      <TextInput
+        placeholderTextColor={colors.textTertiary}
+        selectionColor={colors.accent}
+        {...handlers}
+        style={[s.input, WEB_NO_OUTLINE, focused && s.inputFocused, error && s.inputError, style]}
+        {...props}
+      />
+    );
+  }
+
   return (
-    <TextInput
-      placeholderTextColor={colors.textTertiary}
-      selectionColor={colors.accent}
-      onFocus={(e) => {
-        setFocused(true);
-        onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setFocused(false);
-        onBlur?.(e);
-      }}
-      style={[s.input, WEB_NO_OUTLINE, focused && s.inputFocused, error && s.inputError, style]}
-      {...props}
-    />
+    <View style={[s.input, s.inputBox, focused && s.inputFocused, error && s.inputError]}>
+      {icon ? <Icon name={icon} size={18} color={focused ? colors.accent : colors.textTertiary} /> : null}
+      <TextInput
+        placeholderTextColor={colors.textTertiary}
+        selectionColor={colors.accent}
+        {...handlers}
+        style={[s.inputInner, WEB_NO_OUTLINE, style]}
+        {...props}
+      />
+      {right}
+    </View>
   );
 }
 

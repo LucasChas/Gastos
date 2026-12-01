@@ -109,7 +109,7 @@ export function buildDemoExpenses(today = Period.current()): Expense[] {
         currency: 'ARS',
         expenseDate: date,
         period,
-        dueDate: null,
+        dueDate: date,
         status: paid ? 'paid' : 'pending',
         paidAt: paid ? iso : null,
         notes: null,

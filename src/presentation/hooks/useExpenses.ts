@@ -12,6 +12,7 @@ const keys = {
   dashboard: (h: string, p: Period) => ['expenses', h, 'dashboard', p.key] as const,
   stats: (h: string, p: Period, g: ComparisonGrouping) => ['expenses', h, 'stats', p.key, g] as const,
   detail: (h: string, id: string) => ['expenses', h, 'detail', id] as const,
+  upcoming: (h: string) => ['expenses', h, 'upcoming'] as const,
   catalog: (h: string) => ['catalog', h] as const,
 };
 
@@ -40,6 +41,16 @@ export function useExpense(id: string | undefined) {
     queryKey: keys.detail(household.id, id ?? ''),
     queryFn: () => useCases.manageExpense.get(id!),
     enabled: Boolean(id),
+  });
+}
+
+/** Gastos pendientes con vencimiento (vencidos recientes y próximos 60 días). */
+export function useUpcomingDues() {
+  const { useCases } = useContainer();
+  const household = useHousehold();
+  return useQuery({
+    queryKey: keys.upcoming(household.id),
+    queryFn: () => useCases.getUpcomingDues.execute(household.id, new Date()),
   });
 }
 

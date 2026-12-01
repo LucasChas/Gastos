@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { PAYMENT_METHOD_TYPE_LABEL, type PaymentMethodType } from '../../domain/entities/PaymentMethod';
 import { Icon, PAYMENT_METHOD_ICONS, type IconName } from '../components/Icon';
 import { Button, Card, Chip, ChipGroup, Field, ScreenHeader, SectionHeader, SegmentedControl, TextField } from '../components/ui';
 import { useCatalog } from '../hooks/useExpenses';
 import { useContainer, useHousehold, useSession } from '../providers/AppProviders';
 import type { ThemePreference } from '../theme/ThemeProvider';
+import { CategoriesSettings } from './settings/CategoriesSettings';
+import { RemindersSettings } from './settings/RemindersSettings';
 import { makeStyles, radius, spacing, useTheme } from '../theme/theme';
 
 const useStyles = makeStyles((c) => ({
@@ -59,8 +61,16 @@ export function SettingsScreen() {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [type, setType] = useState<PaymentMethodType>('credit_card');
+  const [dueDay, setDueDay] = useState('');
+  const [methodError, setMethodError] = useState<string | null>(null);
 
   const addMethod = async () => {
+    const day = dueDay.trim() ? Number(dueDay) : null;
+    if (day !== null && (!Number.isInteger(day) || day < 1 || day > 31)) {
+      setMethodError('El día de vencimiento tiene que ser un número entre 1 y 31.');
+      return;
+    }
+    setMethodError(null);
     try {
       await repositories.paymentMethods.create({
         householdId: household.id,
@@ -69,12 +79,14 @@ export function SettingsScreen() {
         issuer: null,
         lastFour: null,
         closingDay: null,
-        dueDay: null,
+        dueDay: type === 'credit_card' ? day : null,
       });
       setName('');
+      setDueDay('');
       await queryClient.invalidateQueries({ queryKey: ['catalog', household.id] });
     } catch (e) {
-      Alert.alert('Error', (e as Error).message);
+      const msg = (e as Error).message ?? '';
+      setMethodError(/duplicate|unique/i.test(msg) ? 'Ya existe un medio de pago con ese nombre.' : 'No se pudo guardar. Probá de nuevo.');
     }
   };
 
@@ -91,6 +103,8 @@ export function SettingsScreen() {
         <SectionHeader title="Apariencia" subtitle="Elegí cómo se ve la app" />
         <SegmentedControl value={preference} onChange={setPreference} options={THEME_OPTIONS} />
       </Card>
+
+      <RemindersSettings />
 
       <Card>
         <SectionHeader title={household.name} subtitle="Hogar compartido" />
@@ -115,7 +129,10 @@ export function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={s.itemTitle}>{m.name}</Text>
                 {m.name !== PAYMENT_METHOD_TYPE_LABEL[m.type] ? (
-                  <Text style={s.itemMeta}>{PAYMENT_METHOD_TYPE_LABEL[m.type]}</Text>
+                  <Text style={s.itemMeta}>
+                    {PAYMENT_METHOD_TYPE_LABEL[m.type]}
+                    {m.dueDay ? ` · vence el día ${m.dueDay}` : ''}
+                  </Text>
                 ) : null}
               </View>
             </View>
@@ -130,9 +147,29 @@ export function SettingsScreen() {
               <Chip key={t} label={PAYMENT_METHOD_TYPE_LABEL[t]} icon={PAYMENT_METHOD_ICONS[t]} selected={type === t} onPress={() => setType(t)} />
             ))}
           </ChipGroup>
+          {type === 'credit_card' ? (
+            <View style={{ marginTop: spacing.lg }}>
+              <Field label="Día de vencimiento del resumen (opcional)">
+                <TextField
+                  icon="calendar"
+                  value={dueDay}
+                  onChangeText={(v) => setDueDay(v.replace(/\D/g, '').slice(0, 2))}
+                  placeholder="Ej.: 10"
+                  keyboardType="number-pad"
+                  maxLength={2}
+                />
+              </Field>
+              <Text style={[s.hint, { marginTop: -spacing.md }]}>
+                Al cargar un gasto con esta tarjeta te proponemos esa fecha de vencimiento; la podés cambiar cada mes.
+              </Text>
+            </View>
+          ) : null}
+          {methodError ? <Text style={[s.hint, { color: colors.increase, marginTop: spacing.md }]}>{methodError}</Text> : null}
           <Button label="Agregar" icon="plus" variant="secondary" onPress={addMethod} disabled={!name.trim()} style={{ marginTop: spacing.lg }} />
         </View>
       </Card>
+
+      <CategoriesSettings />
 
       <Card>
         <SectionHeader title="Orígenes de datos" subtitle="Conectores de ingesta de gastos" />

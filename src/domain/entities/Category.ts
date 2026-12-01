@@ -27,6 +27,20 @@ export const BASE_CATEGORY_SLUGS = {
   misc: 'varios',
 } as const;
 
+/** 'Celular / Teléfono' → 'celular-telefono'. */
+export function slugify(name: string): string {
+  return (
+    name
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'categoria'
+  );
+}
+
 /** Devuelve la categoría raíz (para agrupar Luz/Agua/Gas bajo "Servicios"). */
 export function rootCategoryOf(category: Category, byId: ReadonlyMap<string, Category>): Category {
   let current = category;
