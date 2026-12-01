@@ -1,0 +1,116 @@
+import { useState } from 'react';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import type { ComparisonGrouping } from '../../domain/services/ExpenseAnalytics';
+import { ComparisonTable } from '../components/ComparisonTable';
+import { DeviationAlerts } from '../components/DeviationAlerts';
+import { MonthSelector } from '../components/MonthSelector';
+import { DonutChart } from '../components/charts/DonutChart';
+import { StackedBarChart } from '../components/charts/StackedBarChart';
+import { Card, EmptyState, LoadingView, SectionHeader, SegmentedControl } from '../components/ui';
+import { useMonthlyStatistics } from '../hooks/useExpenses';
+import { useHousehold, useSelectedPeriod } from '../providers/AppProviders';
+import { makeStyles, spacing, useTheme } from '../theme/theme';
+
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.background },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendSwatch: { width: 10, height: 10, borderRadius: 2 },
+  legendText: { fontSize: 12, color: c.textSecondary },
+  error: { color: c.increase, textAlign: 'center' },
+}));
+
+export function StatisticsScreen() {
+  const s = useStyles();
+  const { colors, seriesColor } = useTheme();
+  const household = useHousehold();
+  const { period, setPeriod } = useSelectedPeriod();
+  const [grouping, setGrouping] = useState<ComparisonGrouping>('concept');
+  const [avgWindow, setAvgWindow] = useState<'3' | '6'>('3');
+  const { data, isLoading, isRefetching, refetch, error } = useMonthlyStatistics(period, grouping);
+
+  const hasData = data && data.trend.some((t) => t.total > 0);
+  const roots = data?.categories.filter((c) => !c.parentId) ?? [];
+  const usedRootIds = new Set(data?.trend.flatMap((t) => t.segments.map((seg) => seg.categoryId)));
+
+  return (
+    <ScrollView
+      style={s.screen}
+      contentContainerStyle={s.content}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={colors.accent} />}
+    >
+      <MonthSelector period={period} onChange={setPeriod} />
+
+      {isLoading || !data ? (
+        error ? <Text style={s.error}>{String((error as Error).message)}</Text> : <LoadingView />
+      ) : !hasData ? (
+        <EmptyState icon="📊" title="Sin datos para comparar" text="Cargá gastos durante al menos dos meses para ver la evolución." />
+      ) : (
+        <>
+          <Card>
+            <SectionHeader
+              title="¿Dónde ajustarnos?"
+              subtitle={`Rubros que más subieron vs. ${period.previous().label}`}
+            />
+            <DeviationAlerts alerts={data.deviations} currency={household.currency} />
+          </Card>
+
+          <Card>
+            <SectionHeader title="Evolución del gasto" subtitle="Últimos 6 meses, por categoría" />
+            <StackedBarChart
+              key={period.key}
+              data={data.trend}
+              categories={data.categories}
+              currency={household.currency}
+              selectedKey={period.key}
+            />
+            <View style={s.legend}>
+              {roots
+                .filter((c) => usedRootIds.has(c.id))
+                .map((c) => (
+                  <View key={c.id} style={s.legendItem}>
+                    <View style={[s.legendSwatch, { backgroundColor: seriesColor(c.color) }]} />
+                    <Text style={s.legendText}>{c.name}</Text>
+                  </View>
+                ))}
+            </View>
+          </Card>
+
+          <Card>
+            <SectionHeader title="Distribución del mes" subtitle={period.label} />
+            {data.distribution.length > 0 ? (
+              <DonutChart slices={data.distribution} currency={household.currency} />
+            ) : (
+              <EmptyState icon="🍩" title="Sin gastos este mes" />
+            )}
+          </Card>
+
+          <Card>
+            <SectionHeader title="Comparativa rubro por rubro" subtitle={`${period.label} vs. ${period.previous().label}`} />
+            <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
+              <SegmentedControl
+                value={grouping}
+                onChange={setGrouping}
+                options={[
+                  { value: 'concept', label: 'Concepto' },
+                  { value: 'category', label: 'Subcategoría' },
+                  { value: 'rootCategory', label: 'Categoría' },
+                ]}
+              />
+              <SegmentedControl
+                value={avgWindow}
+                onChange={setAvgWindow}
+                options={[
+                  { value: '3', label: 'Promedio 3 meses' },
+                  { value: '6', label: 'Promedio 6 meses' },
+                ]}
+              />
+            </View>
+            <ComparisonTable rows={data.comparison} currency={household.currency} showAverages={avgWindow === '3' ? 3 : 6} />
+          </Card>
+        </>
+      )}
+    </ScrollView>
+  );
+}

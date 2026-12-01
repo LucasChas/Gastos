@@ -1,0 +1,41 @@
+export type CategoryKind = 'fixed' | 'variable';
+
+export interface Category {
+  id: string;
+  /** null = categoría base del sistema */
+  householdId: string | null;
+  parentId: string | null;
+  slug: string;
+  name: string;
+  kind: CategoryKind;
+  icon: string | null;
+  color: string | null;
+  sortOrder: number;
+}
+
+/** Slugs de las categorías base (ver supabase/seed.sql). */
+export const BASE_CATEGORY_SLUGS = {
+  services: 'servicios',
+  electricity: 'luz',
+  water: 'agua',
+  gas: 'gas',
+  internet: 'internet',
+  groceries: 'supermercado',
+  creditCards: 'tarjetas',
+  taxes: 'impuestos',
+  home: 'hogar',
+  misc: 'varios',
+} as const;
+
+/** Devuelve la categoría raíz (para agrupar Luz/Agua/Gas bajo "Servicios"). */
+export function rootCategoryOf(category: Category, byId: ReadonlyMap<string, Category>): Category {
+  let current = category;
+  const visited = new Set<string>();
+  while (current.parentId && !visited.has(current.id)) {
+    visited.add(current.id);
+    const parent = byId.get(current.parentId);
+    if (!parent) break;
+    current = parent;
+  }
+  return current;
+}

@@ -1,0 +1,179 @@
+# Gastos del Hogar — MVP
+
+App móvil (Android / iOS, y web) para registrar, visualizar y comparar mes a mes los gastos del hogar:
+servicios, supermercado, tarjetas, impuestos, etc. Detecta variaciones porcentuales y te dice **dónde ajustarse**.
+
+- **Expo SDK 58 + React Native 0.88 + TypeScript** (expo-router)
+- **Supabase**: PostgreSQL + Auth + Realtime + Edge Functions, multi-dispositivo y compartido por hogar
+- **Clean Architecture** + **Patrón Adapter** para la ingesta de gastos
+- **Modo demo**: sin variables de Supabase, arranca con 7 meses de datos de ejemplo en memoria
+
+## Inicio rápido
+
+```bash
+npm install
+npm start            # Expo Go: escaneá el QR (modo demo si no hay .env.local)
+npm test             # tests de dominio, adaptadores y casos de uso (vitest)
+npm run typecheck
+```
+
+### Conectar Supabase
+
+1. Crear el proyecto en Supabase y aplicar el esquema:
+   ```bash
+   npx supabase init            # si todavía no existe supabase/config.toml
+   npx supabase link --project-ref <ref>
+   npx supabase db push         # aplica supabase/migrations/*
+   psql "$DATABASE_URL" -f supabase/seed.sql   # categorías base
+   ```
+2. `cp .env.example .env.local` y completar `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+3. `npm start`. Se pide login → crear hogar (o unirse con el código de invitación de otro miembro).
+
+### Generar APK / IPA
+
+```bash
+npx eas-cli@latest build --profile preview --platform android   # APK instalable
+npx eas-cli@latest build --profile production --platform ios
+```
+
+## Arquitectura
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ presentation/  (React Native: pantallas, componentes, hooks)         │
+│ app/           (rutas expo-router: sólo componen pantallas)          │
+└───────────────▲──────────────────────────────────────────────────────┘
+                │ usa casos de uso vía DI
+┌───────────────┴──────────────────────────────────────────────────────┐
+│ application/   casos de uso + PUERTOS (ExpenseIngestionAdapter,      │
+│                AuthService) + AdapterRegistry                        │
+└───────────────▲───────────────────────────────▲──────────────────────┘
+                │ implementan puertos            │
+┌───────────────┴───────────────┐  ┌────────────┴─────────────────────┐
+│ adapters/ingestion/           │  │ infrastructure/                  │
+│  ManualExpenseAdapter  (MVP)  │  │  supabase/ (repos, auth, realtime)│
+│  RecurringTemplateAdapter     │  │  memory/   (repos demo / tests)  │
+│  WebScrapingAdapter  (futuro) │  └──────────────────────────────────┘
+│  ApiBankAdapter      (futuro) │
+│  PdfParserAdapter    (futuro) │        di/container.ts = Composition Root
+└───────────────────────────────┘
+                ▲ todo depende hacia adentro
+┌───────────────┴──────────────────────────────────────────────────────┐
+│ domain/  entidades, Period, puertos de repositorio,                  │
+│          ExpenseAnalytics (variaciones, promedios, ranking), sin I/O │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+```
+src/
+├── app/                         # rutas (expo-router)
+│   ├── _layout.tsx              # providers + guardas de auth/hogar
+│   ├── (tabs)/index.tsx         # Dashboard mensual
+│   ├── (tabs)/stats.tsx         # Estadísticas y comparativas
+│   ├── (tabs)/settings.tsx      # Hogar, medios de pago, conectores
+│   ├── expense/new.tsx          # Carga rápida (modal)
+│   └── expense/[id].tsx         # Edición
+├── domain/
+│   ├── entities/                # Expense, Category, PaymentMethod, RecurringTemplate, Household
+│   ├── value-objects/           # Period, parseAmount
+│   ├── repositories/            # interfaces de persistencia
+│   └── services/                # ExpenseAnalytics, CategoryResolver
+├── application/
+│   ├── ports/                   # ExpenseIngestionAdapter, AuthService
+│   ├── ingestion/               # AdapterRegistry
+│   ├── dto/
+│   └── use-cases/               # IngestExpenses, RegisterManualExpense, PrepareRecurringExpenses,
+│                                # GetMonthlyDashboard, GetMonthlyStatistics, ManageExpense
+├── adapters/ingestion/
+│   ├── ManualExpenseAdapter.ts
+│   ├── RecurringTemplateAdapter.ts
+│   └── automated/               # BaseAutomatedAdapter, WebScraping, ApiBank, PdfParser, parsers/
+├── infrastructure/
+│   ├── supabase/                # client, mappers, repositorios, auth, realtime
+│   └── memory/                  # repositorios en memoria + datos demo
+├── di/container.ts
+└── presentation/                # screens/, components/ (charts/), hooks/, providers/, theme/
+supabase/
+├── migrations/20261201000000_init_schema.sql
+├── seed.sql
+└── functions/prepare-monthly-recurring/
+```
+
+## Patrón Adapter: cómo fluye un gasto
+
+```
+Formulario     ─► ManualExpenseAdapter      ─┐
+Plantillas     ─► RecurringTemplateAdapter  ─┤
+PDF Naranja    ─► PdfParserAdapter          ─┼─► IngestExpenses ─► ExpenseRepository
+Portal Edenor  ─► WebScrapingAdapter        ─┤   (validate → extract → resolver categoría
+Banco          ─► ApiBankAdapter            ─┘    → deduplicar → persistir)
+```
+
+Cada adaptador implementa:
+
+```ts
+interface ExpenseIngestionAdapter<TInput> {
+  readonly descriptor: AdapterDescriptor;          // id, sourceType, modo, capacidades
+  validate(input: TInput): AdapterValidationResult; // sin I/O
+  extract(input: TInput, ctx: IngestionContext): Promise<IngestionResult>; // → ExpenseDraft[]
+}
+```
+
+Los adaptadores **no persisten**. Devuelven `ExpenseDraft` (con `categoryId` o una pista
+`categoryHint` como `'luz'`/`'edenor'`) y el caso de uso resuelve categoría, período, y deduplica por
+`(household_id, source_type, external_reference_id)`: reimportar el mismo resumen **actualiza** en lugar
+de duplicar, y un gasto borrado no se reimporta.
+
+### Agregar un conector nuevo (ej. resumen PDF de Visa)
+
+1. Escribir el parser: `new CardStatementTotalParser('visa', 'Visa', /visa/i)` (o una clase propia
+   que implemente `StatementParser`).
+2. Implementar el gateway real (`PdfTextExtractor`, `ScrapingGateway`, `BankApiGateway`), normalmente
+   llamando a una Edge Function de Supabase (`supabase.functions.invoke(...)`). Las credenciales viven en
+   Supabase Vault, nunca en el dispositivo.
+3. Registrarlo en `src/di/container.ts`. **Ni la lógica de negocio ni las pantallas cambian.**
+
+`src/__tests__/ingestion.test.ts` muestra el `PdfParserAdapter` funcionando de punta a punta con un
+extractor simulado.
+
+## Modelo de datos
+
+| Tabla | Propósito |
+|---|---|
+| `households`, `household_members` | Hogar compartido; RLS por membresía; código de invitación |
+| `categories` | Base del sistema (`household_id NULL`) + propias; jerarquía Servicios › Luz/Agua/Gas/Internet |
+| `payment_methods` | Efectivo, débito, tarjetas (con día de cierre / vencimiento) |
+| `recurring_templates` | Gastos fijos mensuales; `use_last_amount`, `preferred_source`, `source_config` |
+| `expenses` | Gasto: `period` (mes imputado), `status`, `source_type`, `external_reference_id`, `raw_payload`, `is_estimated`, soft delete |
+| `ingestion_runs` | Bitácora de ejecuciones de conectores automáticos |
+| `v_monthly_category_totals` | Vista agregada por hogar / mes / categoría |
+
+RPCs: `create_household`, `join_household`, `generate_recurring_expenses` (idempotente).
+Realtime habilitado en `expenses` y `recurring_templates`.
+
+### Pre-carga mensual automática (opcional)
+
+La app pre-carga los fijos al abrir el mes en curso. Para hacerlo también desde el servidor el día 1:
+
+```bash
+npx supabase functions deploy prepare-monthly-recurring --no-verify-jwt
+npx supabase secrets set CRON_SECRET=<valor-aleatorio>
+```
+
+y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-secret`.
+
+## Funcionalidades del MVP
+
+- **Dashboard**: selector Mes/Año, total, pagado vs. pendiente, lista por categoría o cronológica con
+  variación vs. mes anterior (▲ +12 % en rojo / ▼ −5 % en verde), marcar pagado con un toque.
+- **Carga rápida**: monto, categoría/subcategoría, concepto, fecha, medio de pago, estado, notas,
+  "Recurrente mensual".
+- **Estadísticas**: "¿Dónde ajustarnos?" (ranking de subas), barras apiladas de 6 meses, dona de
+  distribución, comparativa rubro por rubro (concepto / subcategoría / categoría) con anterior,
+  promedio 3/6 meses y diferencia $ y %.
+
+## Próximos pasos sugeridos
+
+- Implementar gateways reales (Edge Functions) para PDF y scraping; pantalla de "Importar".
+- Edición de plantillas recurrentes y categorías propias desde la app.
+- Cache offline (React Query persist / SQLite) para uso sin conexión.

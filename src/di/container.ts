@@ -1,0 +1,148 @@
+/**
+ * Composition Root: el ÚNICO lugar que conoce las implementaciones concretas.
+ * Para habilitar un conector nuevo basta con registrar su adaptador acá.
+ */
+import { ManualExpenseAdapter } from '../adapters/ingestion/ManualExpenseAdapter';
+import { RecurringTemplateAdapter } from '../adapters/ingestion/RecurringTemplateAdapter';
+import { ApiBankAdapter } from '../adapters/ingestion/automated/ApiBankAdapter';
+import { PdfParserAdapter } from '../adapters/ingestion/automated/PdfParserAdapter';
+import { WebScrapingAdapter } from '../adapters/ingestion/automated/WebScrapingAdapter';
+import { naranjaStatementParser } from '../adapters/ingestion/automated/parsers/CardStatementTotalParser';
+import {
+  unavailableBankGateway,
+  unavailablePdfExtractor,
+  unavailableScrapingGateway,
+} from '../adapters/ingestion/automated/UnavailableGateways';
+import { AdapterRegistry } from '../application/ingestion/AdapterRegistry';
+import type { AuthService, AuthUser } from '../application/ports/AuthService';
+import { GetMonthlyDashboard } from '../application/use-cases/GetMonthlyDashboard';
+import { GetMonthlyStatistics } from '../application/use-cases/GetMonthlyStatistics';
+import { IngestExpenses } from '../application/use-cases/IngestExpenses';
+import { ManageExpense } from '../application/use-cases/ManageExpense';
+import { PrepareRecurringExpenses } from '../application/use-cases/PrepareRecurringExpenses';
+import { RegisterManualExpense } from '../application/use-cases/RegisterManualExpense';
+import type {
+  CategoryRepository,
+  ExpenseChangeFeed,
+  ExpenseRepository,
+  HouseholdRepository,
+  PaymentMethodRepository,
+  RecurringTemplateRepository,
+} from '../domain/repositories';
+import {
+  InMemoryCategoryRepository,
+  InMemoryExpenseRepository,
+  InMemoryHouseholdRepository,
+  InMemoryPaymentMethodRepository,
+  InMemoryRecurringTemplateRepository,
+} from '../infrastructure/memory/InMemoryRepositories';
+import {
+  BASE_CATEGORIES,
+  DEMO_HOUSEHOLD,
+  DEMO_PAYMENT_METHODS,
+  buildDemoExpenses,
+  buildDemoTemplates,
+} from '../infrastructure/memory/demoData';
+import { SupabaseAuthService } from '../infrastructure/supabase/SupabaseAuthService';
+import {
+  SupabaseCategoryRepository,
+  SupabaseExpenseChangeFeed,
+  SupabaseExpenseRepository,
+  SupabaseHouseholdRepository,
+  SupabasePaymentMethodRepository,
+  SupabaseRecurringTemplateRepository,
+} from '../infrastructure/supabase/SupabaseRepositories';
+import { getSupabase, isSupabaseConfigured } from '../infrastructure/supabase/client';
+
+export interface Repositories {
+  expenses: ExpenseRepository;
+  categories: CategoryRepository;
+  paymentMethods: PaymentMethodRepository;
+  templates: RecurringTemplateRepository;
+  households: HouseholdRepository;
+  changeFeed: ExpenseChangeFeed;
+  auth: AuthService;
+}
+
+export interface Container {
+  mode: 'supabase' | 'demo';
+  repositories: Repositories;
+  adapters: AdapterRegistry;
+  useCases: {
+    ingest: IngestExpenses;
+    registerManualExpense: RegisterManualExpense;
+    prepareRecurringExpenses: PrepareRecurringExpenses;
+    getMonthlyDashboard: GetMonthlyDashboard;
+    getMonthlyStatistics: GetMonthlyStatistics;
+    manageExpense: ManageExpense;
+  };
+}
+
+function supabaseRepositories(): Repositories {
+  const db = getSupabase();
+  return {
+    expenses: new SupabaseExpenseRepository(db),
+    categories: new SupabaseCategoryRepository(db),
+    paymentMethods: new SupabasePaymentMethodRepository(db),
+    templates: new SupabaseRecurringTemplateRepository(db),
+    households: new SupabaseHouseholdRepository(db),
+    changeFeed: new SupabaseExpenseChangeFeed(db),
+    auth: new SupabaseAuthService(db),
+  };
+}
+
+function demoRepositories(): Repositories {
+  const expenses = new InMemoryExpenseRepository(buildDemoExpenses());
+  const demoUser: AuthUser = { id: 'demo-user', email: 'demo@local' };
+  return {
+    expenses,
+    categories: new InMemoryCategoryRepository(BASE_CATEGORIES),
+    paymentMethods: new InMemoryPaymentMethodRepository([...DEMO_PAYMENT_METHODS]),
+    templates: new InMemoryRecurringTemplateRepository(buildDemoTemplates()),
+    households: new InMemoryHouseholdRepository([DEMO_HOUSEHOLD]),
+    changeFeed: expenses,
+    auth: {
+      getUser: async () => demoUser,
+      onChange: () => () => {},
+      signIn: async () => {},
+      signUp: async () => {},
+      signOut: async () => {},
+    },
+  };
+}
+
+export function buildContainer(repositories: Repositories, mode: Container['mode']): Container {
+  const adapters = new AdapterRegistry()
+    .register(new ManualExpenseAdapter())
+    .register(new RecurringTemplateAdapter(repositories.templates, repositories.expenses))
+    // Conectores futuros: firma lista, gateways por implementar (Edge Functions).
+    .register(new WebScrapingAdapter(unavailableScrapingGateway))
+    .register(new ApiBankAdapter(unavailableBankGateway))
+    .register(new PdfParserAdapter(unavailablePdfExtractor, [naranjaStatementParser]));
+
+  const ingest = new IngestExpenses(adapters, repositories.expenses, repositories.categories);
+
+  return {
+    mode,
+    repositories,
+    adapters,
+    useCases: {
+      ingest,
+      registerManualExpense: new RegisterManualExpense(ingest, repositories.templates, repositories.expenses),
+      prepareRecurringExpenses: new PrepareRecurringExpenses(ingest),
+      getMonthlyDashboard: new GetMonthlyDashboard(
+        repositories.expenses,
+        repositories.categories,
+        repositories.paymentMethods,
+      ),
+      getMonthlyStatistics: new GetMonthlyStatistics(repositories.expenses, repositories.categories),
+      manageExpense: new ManageExpense(repositories.expenses),
+    },
+  };
+}
+
+export function createContainer(): Container {
+  return isSupabaseConfigured
+    ? buildContainer(supabaseRepositories(), 'supabase')
+    : buildContainer(demoRepositories(), 'demo');
+}

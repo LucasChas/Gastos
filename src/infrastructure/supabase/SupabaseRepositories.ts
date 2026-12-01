@@ -1,0 +1,246 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Expense, ExpenseUpdate } from '../../domain/entities/Expense';
+import type { PaymentMethod } from '../../domain/entities/PaymentMethod';
+import type { RecurringTemplateDraft } from '../../domain/entities/RecurringTemplate';
+import type {
+  CategoryRepository,
+  ExpenseChangeFeed,
+  ExpenseRepository,
+  HouseholdRepository,
+  PaymentMethodRepository,
+  PersistableExpenseDraft,
+  RecurringTemplateRepository,
+  UpsertOutcome,
+} from '../../domain/repositories';
+import { normalizeConcept } from '../../domain/services/ExpenseAnalytics';
+import type { Period } from '../../domain/value-objects/Period';
+import {
+  fromDraft,
+  fromUpdate,
+  toCategory,
+  toExpense,
+  toHousehold,
+  toPaymentMethod,
+  toRecurringTemplate,
+  type CategoryRow,
+  type ExpenseRow,
+  type HouseholdRow,
+  type PaymentMethodRow,
+  type RecurringTemplateRow,
+} from './mappers';
+
+const UNIQUE_VIOLATION = '23505';
+
+/** Lanza el error de PostgREST (conservando el código SQLSTATE) o devuelve los datos. */
+function unwrap({ data, error }: { data: unknown; error: { message: string; code?: string } | null }): unknown {
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  return data;
+}
+
+async function currentUserId(db: SupabaseClient): Promise<string | null> {
+  const { data } = await db.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+export class SupabaseExpenseRepository implements ExpenseRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  private table() {
+    return this.db.from('expenses');
+  }
+
+  async findById(id: string): Promise<Expense | null> {
+    const row = unwrap(await this.table().select('*').eq('id', id).is('deleted_at', null).maybeSingle());
+    return row ? toExpense(row as ExpenseRow) : null;
+  }
+
+  async findByPeriodRange(householdId: string, from: Period, to: Period): Promise<Expense[]> {
+    const rows = unwrap(
+      await this.table()
+        .select('*')
+        .eq('household_id', householdId)
+        .is('deleted_at', null)
+        .gte('period', from.toISODate())
+        .lte('period', to.toISODate())
+        .order('expense_date', { ascending: false }),
+    );
+    return (rows as ExpenseRow[]).map(toExpense);
+  }
+
+  async create(draft: PersistableExpenseDraft): Promise<Expense> {
+    const row = unwrap(
+      await this.table().insert(fromDraft(draft, await currentUserId(this.db))).select('*').single(),
+    );
+    return toExpense(row as ExpenseRow);
+  }
+
+  async upsertByExternalReference(
+    draft: PersistableExpenseDraft & { externalReferenceId: string },
+    onConflict: 'update' | 'ignore',
+  ): Promise<UpsertOutcome> {
+    const existing = unwrap(
+      await this.table()
+        .select('id, deleted_at')
+        .eq('household_id', draft.householdId)
+        .eq('source_type', draft.sourceType)
+        .eq('external_reference_id', draft.externalReferenceId)
+        .maybeSingle(),
+    ) as { id: string; deleted_at: string | null } | null;
+
+    if (!existing) {
+      try {
+        return { status: 'created', expense: await this.create(draft) };
+      } catch (e) {
+        // Otro dispositivo del hogar lo insertó en paralelo.
+        if ((e as { code?: string }).code === UNIQUE_VIOLATION) return { status: 'skipped', expense: null };
+        throw e;
+      }
+    }
+    if (onConflict === 'ignore' || existing.deleted_at) return { status: 'skipped', expense: null };
+
+    // Sólo se actualizan los datos que provienen del origen; estado y notas son del usuario.
+    const expense = await this.update(existing.id, {
+      concept: draft.concept,
+      amount: draft.amount,
+      categoryId: draft.categoryId,
+      expenseDate: draft.expenseDate,
+      period: draft.period,
+      dueDate: draft.dueDate ?? null,
+      isEstimated: draft.isEstimated ?? false,
+    });
+    return { status: 'updated', expense };
+  }
+
+  async update(id: string, changes: ExpenseUpdate): Promise<Expense> {
+    const row = unwrap(await this.table().update(fromUpdate(changes)).eq('id', id).select('*').single());
+    return toExpense(row as ExpenseRow);
+  }
+
+  async softDelete(id: string): Promise<void> {
+    unwrap(await this.table().update({ deleted_at: new Date().toISOString() }).eq('id', id));
+  }
+}
+
+export class SupabaseCategoryRepository implements CategoryRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async findAll(householdId: string) {
+    const rows = unwrap(
+      await this.db
+        .from('categories')
+        .select('*')
+        .or(`household_id.is.null,household_id.eq.${householdId}`)
+        .eq('is_archived', false)
+        .order('sort_order'),
+    );
+    return (rows as CategoryRow[]).map(toCategory);
+  }
+}
+
+export class SupabasePaymentMethodRepository implements PaymentMethodRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async findAll(householdId: string) {
+    const rows = unwrap(
+      await this.db.from('payment_methods').select('*').eq('household_id', householdId).eq('is_active', true).order('name'),
+    );
+    return (rows as PaymentMethodRow[]).map(toPaymentMethod);
+  }
+
+  async create(m: Omit<PaymentMethod, 'id' | 'isActive'>) {
+    const row = unwrap(
+      await this.db
+        .from('payment_methods')
+        .insert({
+          household_id: m.householdId,
+          name: m.name,
+          type: m.type,
+          issuer: m.issuer,
+          last_four: m.lastFour,
+          closing_day: m.closingDay,
+          due_day: m.dueDay,
+        })
+        .select('*')
+        .single(),
+    );
+    return toPaymentMethod(row as PaymentMethodRow);
+  }
+}
+
+export class SupabaseRecurringTemplateRepository implements RecurringTemplateRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async findActive(householdId: string) {
+    const rows = unwrap(
+      await this.db.from('recurring_templates').select('*').eq('household_id', householdId).eq('is_active', true),
+    );
+    return (rows as RecurringTemplateRow[]).map(toRecurringTemplate);
+  }
+
+  async findByConcept(householdId: string, concept: string) {
+    const rows = unwrap(await this.db.from('recurring_templates').select('*').eq('household_id', householdId));
+    const key = normalizeConcept(concept);
+    const match = (rows as RecurringTemplateRow[]).find((r) => normalizeConcept(r.concept) === key);
+    return match ? toRecurringTemplate(match) : null;
+  }
+
+  async create(d: RecurringTemplateDraft) {
+    const row = unwrap(
+      await this.db
+        .from('recurring_templates')
+        .insert({
+          household_id: d.householdId,
+          concept: d.concept,
+          category_id: d.categoryId,
+          payment_method_id: d.paymentMethodId ?? null,
+          estimated_amount: d.estimatedAmount,
+          use_last_amount: d.useLastAmount ?? true,
+          due_day: d.dueDay ?? null,
+          start_period: d.startPeriod.toISODate(),
+          notes: d.notes ?? null,
+          created_by: await currentUserId(this.db),
+        })
+        .select('*')
+        .single(),
+    );
+    return toRecurringTemplate(row as RecurringTemplateRow);
+  }
+}
+
+export class SupabaseHouseholdRepository implements HouseholdRepository {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async findForCurrentUser() {
+    const rows = unwrap(await this.db.from('households').select('id, name, currency, invite_code').order('created_at'));
+    return (rows as HouseholdRow[]).map(toHousehold);
+  }
+
+  async create(name: string, currency = 'ARS') {
+    const row = unwrap(await this.db.rpc('create_household', { p_name: name, p_currency: currency }).single());
+    return toHousehold(row as HouseholdRow);
+  }
+
+  async joinWithInviteCode(code: string) {
+    const row = unwrap(await this.db.rpc('join_household', { p_invite_code: code }).single());
+    return toHousehold(row as HouseholdRow);
+  }
+}
+
+/** Supabase Realtime: cualquier cambio de otro miembro del hogar refresca la UI. */
+export class SupabaseExpenseChangeFeed implements ExpenseChangeFeed {
+  constructor(private readonly db: SupabaseClient) {}
+
+  subscribe(householdId: string, onChange: () => void): () => void {
+    const channel = this.db
+      .channel(`expenses:${householdId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'expenses', filter: `household_id=eq.${householdId}` },
+        () => onChange(),
+      )
+      .subscribe();
+    return () => {
+      void this.db.removeChannel(channel);
+    };
+  }
+}
