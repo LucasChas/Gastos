@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { LoadingView } from '../presentation/components/ui';
 import { AppProviders, useSession } from '../presentation/providers/AppProviders';
-import { ReminderSync } from '../presentation/providers/RemindersProvider';
+import { RemindersProvider, ReminderSync } from '../presentation/providers/RemindersProvider';
 import { useTheme } from '../presentation/theme/theme';
 
 function RootNavigator() {
@@ -60,7 +60,10 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <AppProviders>
-      <RootNavigator />
+      {/* Fuera de AppProviders para no crear un ciclo de imports (RemindersProvider usa useContainer). */}
+      <RemindersProvider>
+        <RootNavigator />
+      </RemindersProvider>
     </AppProviders>
   );
 }
