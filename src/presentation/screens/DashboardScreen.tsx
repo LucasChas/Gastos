@@ -19,7 +19,7 @@ import {
 } from '../components/ui';
 import { formatMoney } from '../format';
 import { useAutoPrepareRecurring, useExpenseMutations, useMonthlyDashboard } from '../hooks/useExpenses';
-import { useHousehold, useSelectedPeriod } from '../providers/AppProviders';
+import { useContainer, useHousehold, useSelectedPeriod } from '../providers/AppProviders';
 import { makeStyles, spacing, useTheme } from '../theme/theme';
 
 type ViewMode = 'category' | 'chronological';
@@ -54,6 +54,8 @@ const useStyles = makeStyles((c) => ({
     elevation: 8,
   },
   error: { color: c.increase, textAlign: 'center' },
+  demo: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', backgroundColor: c.pendingBg, borderRadius: 12, padding: spacing.md },
+  demoText: { flex: 1, color: c.pending, fontSize: 13, lineHeight: 19, fontWeight: '600' },
 }));
 
 export function DashboardScreen() {
@@ -66,6 +68,7 @@ export function DashboardScreen() {
 
   useAutoPrepareRecurring(period);
   const { data, isLoading, isRefetching, refetch, error } = useMonthlyDashboard(period);
+  const { mode: dataMode } = useContainer();
   const { setStatus, prepareRecurring } = useExpenseMutations();
 
   const openExpense = (item: DashboardExpenseItem) => router.push(`/expense/${item.expense.id}`);
@@ -104,6 +107,15 @@ export function DashboardScreen() {
             }
           />
         </View>
+
+        {dataMode === 'demo' ? (
+          <View style={s.demo} accessibilityRole="alert">
+            <Icon name="alert-triangle" size={18} color={colors.pending} />
+            <Text style={s.demoText}>
+              Modo demo: datos de ejemplo que no se guardan. Falta configurar Supabase en esta versión de la app.
+            </Text>
+          </View>
+        ) : null}
 
         <MonthSelector period={period} onChange={setPeriod} />
 
