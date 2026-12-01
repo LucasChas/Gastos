@@ -6,14 +6,14 @@ import { DeviationAlerts } from '../components/DeviationAlerts';
 import { MonthSelector } from '../components/MonthSelector';
 import { DonutChart } from '../components/charts/DonutChart';
 import { StackedBarChart } from '../components/charts/StackedBarChart';
-import { Card, EmptyState, LoadingView, SectionHeader, SegmentedControl } from '../components/ui';
+import { Card, EmptyState, LoadingView, ScreenHeader, SectionHeader, SegmentedControl } from '../components/ui';
 import { useMonthlyStatistics } from '../hooks/useExpenses';
 import { useHousehold, useSelectedPeriod } from '../providers/AppProviders';
 import { makeStyles, spacing, useTheme } from '../theme/theme';
 
 const useStyles = makeStyles((c) => ({
   screen: { flex: 1, backgroundColor: c.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 10, height: 10, borderRadius: 2 },
@@ -40,12 +40,15 @@ export function StatisticsScreen() {
       contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={colors.accent} />}
     >
+      <View style={{ marginHorizontal: -spacing.lg }}>
+        <ScreenHeader eyebrow="Análisis" title="Estadísticas" />
+      </View>
       <MonthSelector period={period} onChange={setPeriod} />
 
       {isLoading || !data ? (
         error ? <Text style={s.error}>{String((error as Error).message)}</Text> : <LoadingView />
       ) : !hasData ? (
-        <EmptyState icon="📊" title="Sin datos para comparar" text="Cargá gastos durante al menos dos meses para ver la evolución." />
+        <EmptyState icon="bar-chart-2" title="Sin datos para comparar" text="Cargá gastos durante al menos dos meses para ver la evolución." />
       ) : (
         <>
           <Card>
@@ -82,7 +85,7 @@ export function StatisticsScreen() {
             {data.distribution.length > 0 ? (
               <DonutChart slices={data.distribution} currency={household.currency} />
             ) : (
-              <EmptyState icon="🍩" title="Sin gastos este mes" />
+              <EmptyState icon="pie-chart" title="Sin gastos este mes" />
             )}
           </Card>
 
@@ -94,7 +97,7 @@ export function StatisticsScreen() {
                 onChange={setGrouping}
                 options={[
                   { value: 'concept', label: 'Concepto' },
-                  { value: 'category', label: 'Subcategoría' },
+                  { value: 'category', label: 'Subcateg.' },
                   { value: 'rootCategory', label: 'Categoría' },
                 ]}
               />
@@ -102,8 +105,8 @@ export function StatisticsScreen() {
                 value={avgWindow}
                 onChange={setAvgWindow}
                 options={[
-                  { value: '3', label: 'Promedio 3 meses' },
-                  { value: '6', label: 'Promedio 6 meses' },
+                  { value: '3', label: 'Prom. 3 meses' },
+                  { value: '6', label: 'Prom. 6 meses' },
                 ]}
               />
             </View>

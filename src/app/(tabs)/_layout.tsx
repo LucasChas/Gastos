@@ -1,10 +1,10 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Text } from 'react-native';
+import { Icon, type IconName } from '../../presentation/components/Icon';
 import { useTheme } from '../../presentation/theme/theme';
 
-const icon = (emoji: string) =>
-  function TabIcon({ focused }: { focused: boolean }) {
-    return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.6 }}>{emoji}</Text>;
+const tabIcon = (name: IconName) =>
+  function TabIcon({ color }: { color: unknown }) {
+    return <Icon name={name} size={22} color={typeof color === "string" ? color : undefined} />;
   };
 
 export default function TabsLayout() {
@@ -12,16 +12,17 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
+        headerShown: false,
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        headerStyle: { backgroundColor: colors.surface },
-        headerTitleStyle: { color: colors.textPrimary },
+        tabBarInactiveTintColor: colors.textTertiary,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 64, paddingTop: 6 },
+        sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Mes', headerTitle: 'Gastos del Hogar', tabBarIcon: icon('🏠') }} />
-      <Tabs.Screen name="stats" options={{ title: 'Estadísticas', tabBarIcon: icon('📊') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Ajustes', tabBarIcon: icon('⚙️') }} />
+      <Tabs.Screen name="index" options={{ title: 'Resumen', tabBarIcon: tabIcon('home') }} />
+      <Tabs.Screen name="stats" options={{ title: 'Estadísticas', tabBarIcon: tabIcon('bar-chart-2') }} />
+      <Tabs.Screen name="settings" options={{ title: 'Ajustes', tabBarIcon: tabIcon('settings') }} />
     </Tabs>
   );
 }

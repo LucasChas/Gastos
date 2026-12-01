@@ -23,16 +23,16 @@ const cat = (
 
 /** Espejo de supabase/seed.sql (mismos ids y colores). */
 export const BASE_CATEGORIES: Category[] = [
-  cat('10000000-0000-0000-0000-000000000001', 'servicios', 'Servicios', '💡', '#257DE0', 10, null, 'fixed'),
-  cat('10000000-0000-0000-0000-000000000002', 'supermercado', 'Supermercado / Almacén', '🛒', '#F47230', 20),
-  cat('10000000-0000-0000-0000-000000000003', 'tarjetas', 'Tarjetas de Crédito', '💳', '#00B894', 30),
-  cat('10000000-0000-0000-0000-000000000004', 'impuestos', 'Impuestos / Tasas', '🏛️', '#F2A600', 40, null, 'fixed'),
-  cat('10000000-0000-0000-0000-000000000005', 'hogar', 'Hogar / Mantenimiento', '🔧', '#EE7FAC', 50),
-  cat('10000000-0000-0000-0000-000000000006', 'varios', 'Varios', '📦', '#008A17', 60),
-  cat('10000000-0000-0000-0000-000000000011', 'luz', 'Luz', '💡', '#257DE0', 11, '10000000-0000-0000-0000-000000000001', 'fixed'),
-  cat('10000000-0000-0000-0000-000000000012', 'agua', 'Agua', '💧', '#257DE0', 12, '10000000-0000-0000-0000-000000000001', 'fixed'),
-  cat('10000000-0000-0000-0000-000000000013', 'gas', 'Gas', '🔥', '#257DE0', 13, '10000000-0000-0000-0000-000000000001', 'fixed'),
-  cat('10000000-0000-0000-0000-000000000014', 'internet', 'Internet', '📶', '#257DE0', 14, '10000000-0000-0000-0000-000000000001', 'fixed'),
+  cat('10000000-0000-0000-0000-000000000001', 'servicios', 'Servicios', 'zap', '#257DE0', 10, null, 'fixed'),
+  cat('10000000-0000-0000-0000-000000000002', 'supermercado', 'Supermercado / Almacén', 'shopping-cart', '#F47230', 20),
+  cat('10000000-0000-0000-0000-000000000003', 'tarjetas', 'Tarjetas de Crédito', 'credit-card', '#00B894', 30),
+  cat('10000000-0000-0000-0000-000000000004', 'impuestos', 'Impuestos / Tasas', 'file-text', '#F2A600', 40, null, 'fixed'),
+  cat('10000000-0000-0000-0000-000000000005', 'hogar', 'Hogar / Mantenimiento', 'tool', '#EE7FAC', 50),
+  cat('10000000-0000-0000-0000-000000000006', 'varios', 'Varios', 'package', '#008A17', 60),
+  cat('10000000-0000-0000-0000-000000000011', 'luz', 'Luz', 'zap', '#257DE0', 11, '10000000-0000-0000-0000-000000000001', 'fixed'),
+  cat('10000000-0000-0000-0000-000000000012', 'agua', 'Agua', 'droplet', '#257DE0', 12, '10000000-0000-0000-0000-000000000001', 'fixed'),
+  cat('10000000-0000-0000-0000-000000000013', 'gas', 'Gas', 'wind', '#257DE0', 13, '10000000-0000-0000-0000-000000000001', 'fixed'),
+  cat('10000000-0000-0000-0000-000000000014', 'internet', 'Internet', 'wifi', '#257DE0', 14, '10000000-0000-0000-0000-000000000001', 'fixed'),
 ];
 
 const C = Object.fromEntries(BASE_CATEGORIES.map((c) => [c.slug, c.id])) as Record<string, string>;

@@ -1,7 +1,8 @@
 /** Primitivas de UI reutilizables. */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -11,21 +12,26 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { makeStyles, radius, spacing, useTheme } from '../theme/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { makeStyles, radius, spacing, typography, useTheme } from '../theme/theme';
+import { Icon, type IconName } from './Icon';
 
 const useStyles = makeStyles((c) => ({
   card: {
     backgroundColor: c.surface,
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    padding: spacing.lg + 2,
     borderWidth: 1,
     borderColor: c.border,
   },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: c.textPrimary },
-  sectionSubtitle: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md, gap: spacing.md },
+  sectionTitle: { ...typography.heading, color: c.textPrimary },
+  sectionSubtitle: { ...typography.caption, color: c.textSecondary, marginTop: 2 },
+  screenHeader: { paddingHorizontal: spacing.lg + 4, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
+  eyebrow: { ...typography.overline, color: c.textTertiary },
+  screenTitle: { ...typography.title, color: c.textPrimary, marginTop: 2 },
   button: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -33,52 +39,73 @@ const useStyles = makeStyles((c) => ({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  buttonPrimary: { backgroundColor: c.accent },
+  buttonPrimary: { backgroundColor: c.accentStrong },
   buttonSecondary: { backgroundColor: c.accentMuted },
   buttonDanger: { backgroundColor: c.increaseBg },
-  buttonText: { fontSize: 16, fontWeight: '600' },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary, marginBottom: 6 },
+  buttonGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: c.border },
+  buttonText: { fontSize: 16, fontWeight: '700' },
+  iconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary, marginBottom: spacing.sm },
   input: {
-    minHeight: 48,
+    minHeight: 52,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     fontSize: 16,
     color: c.textPrimary,
     backgroundColor: c.surface,
   },
+  inputFocused: { borderColor: c.accent },
   inputError: { borderColor: c.increase },
-  errorText: { color: c.increase, fontSize: 12, marginTop: 4 },
+  errorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  errorText: { color: c.increase, fontSize: 12, fontWeight: '500' },
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: c.border,
     backgroundColor: c.surface,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 36,
+    gap: spacing.sm,
+    minHeight: 40,
   },
-  chipSelected: { backgroundColor: c.accentMuted, borderColor: c.accent },
-  chipText: { fontSize: 14, color: c.textPrimary },
-  chipTextSelected: { color: c.accent, fontWeight: '600' },
-  segmented: { flexDirection: 'row', backgroundColor: c.surfaceMuted, borderRadius: radius.md, padding: 3 },
-  segment: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.sm, alignItems: 'center' },
-  segmentSelected: { backgroundColor: c.surface },
-  segmentText: { fontSize: 13, color: c.textSecondary, fontWeight: '500' },
+  chipSelected: { backgroundColor: c.accentStrong, borderColor: c.accentStrong },
+  chipText: { fontSize: 14, color: c.textPrimary, fontWeight: '500' },
+  chipTextSelected: { color: c.textOnAccent, fontWeight: '600' },
+  segmented: { flexDirection: 'row', backgroundColor: c.surfaceMuted, borderRadius: radius.md, padding: 4 },
+  segment: { flex: 1, paddingVertical: 9, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
+  segmentSelected: { backgroundColor: c.surfaceElevated },
+  segmentText: { fontSize: 13, color: c.textSecondary, fontWeight: '600' },
   segmentTextSelected: { color: c.textPrimary, fontWeight: '700' },
-  empty: { alignItems: 'center', padding: spacing.xl, gap: spacing.sm },
-  emptyIcon: { fontSize: 40 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: c.textPrimary, textAlign: 'center' },
-  emptyText: { fontSize: 14, color: c.textSecondary, textAlign: 'center' },
+  empty: { alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg, gap: spacing.sm },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: c.accentMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
+  emptyTitle: { ...typography.heading, color: c.textPrimary, textAlign: 'center' },
+  emptyText: { fontSize: 14, color: c.textSecondary, textAlign: 'center', lineHeight: 20 },
 }));
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const s = useStyles();
-  return <View style={[s.card, style]}>{children}</View>;
+  const { elevation } = useTheme();
+  return <View style={[s.card, elevation, style]}>{children}</View>;
 }
 
 export function SectionHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
@@ -86,8 +113,27 @@ export function SectionHeader({ title, subtitle, right }: { title: string; subti
   return (
     <View style={s.sectionHeader}>
       <View style={{ flexShrink: 1 }}>
-        <Text style={s.sectionTitle} accessibilityRole="header">{title}</Text>
+        <Text style={s.sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
         {subtitle ? <Text style={s.sectionSubtitle}>{subtitle}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** Encabezado grande de pantalla (reemplaza al header nativo en las pestañas). */
+export function ScreenHeader({ eyebrow, title, right }: { eyebrow?: string; title: string; right?: ReactNode }) {
+  const s = useStyles();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[s.screenHeader, { paddingTop: insets.top + spacing.lg }]}>
+      <View style={{ flexShrink: 1 }}>
+        {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
+        <Text style={s.screenTitle} accessibilityRole="header">
+          {title}
+        </Text>
       </View>
       {right}
     </View>
@@ -105,29 +151,41 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
   loading?: boolean;
   disabled?: boolean;
-  icon?: string;
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }) {
   const s = useStyles();
   const { colors } = useTheme();
-  const textColor = variant === 'primary' ? colors.textOnAccent : variant === 'danger' ? colors.increase : colors.accent;
-  const variantStyle = variant === 'primary' ? s.buttonPrimary : variant === 'danger' ? s.buttonDanger : s.buttonSecondary;
+  const textColor =
+    variant === 'primary'
+      ? colors.textOnAccent
+      : variant === 'danger'
+        ? colors.increase
+        : variant === 'ghost'
+          ? colors.textPrimary
+          : colors.accent;
+  const variantStyle = {
+    primary: s.buttonPrimary,
+    secondary: s.buttonSecondary,
+    danger: s.buttonDanger,
+    ghost: s.buttonGhost,
+  }[variant];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || loading }}
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [s.button, variantStyle, { opacity: disabled ? 0.5 : pressed ? 0.85 : 1 }, style]}
+      style={({ pressed }) => [s.button, variantStyle, { opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }, style]}
     >
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : (
         <>
-          {icon ? <Text style={[s.buttonText, { color: textColor }]}>{icon}</Text> : null}
+          {icon ? <Icon name={icon} size={18} color={textColor} /> : null}
           <Text style={[s.buttonText, { color: textColor }]}>{label}</Text>
         </>
       )}
@@ -135,24 +193,69 @@ export function Button({
   );
 }
 
+export function IconButton({
+  icon,
+  onPress,
+  label,
+  disabled,
+}: {
+  icon: IconName;
+  onPress: () => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  const s = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => [s.iconButton, { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
+    >
+      <Icon name={icon} size={18} color={colors.textPrimary} />
+    </Pressable>
+  );
+}
+
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   const s = useStyles();
+  const { colors } = useTheme();
   return (
-    <View style={{ marginBottom: spacing.lg }}>
+    <View style={{ marginBottom: spacing.xl - 2 }}>
       <Text style={s.fieldLabel}>{label}</Text>
       {children}
-      {error ? <Text style={s.errorText}>{error}</Text> : null}
+      {error ? (
+        <View style={s.errorRow}>
+          <Icon name="alert-circle" size={13} color={colors.increase} />
+          <Text style={s.errorText}>{error}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-export function TextField({ error, style, ...props }: TextInputProps & { error?: boolean }) {
+const WEB_NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+
+export function TextField({ error, style, onFocus, onBlur, ...props }: TextInputProps & { error?: boolean }) {
   const s = useStyles();
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <TextInput
-      placeholderTextColor={colors.textSecondary}
-      style={[s.input, error && s.inputError, style]}
+      placeholderTextColor={colors.textTertiary}
+      selectionColor={colors.accent}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
+      style={[s.input, WEB_NO_OUTLINE, focused && s.inputFocused, error && s.inputError, style]}
       {...props}
     />
   );
@@ -163,24 +266,27 @@ export function Chip({
   selected,
   onPress,
   icon,
+  iconColor,
   dotColor,
 }: {
   label: string;
   selected?: boolean;
   onPress: () => void;
-  icon?: string | null;
+  icon?: IconName;
+  iconColor?: string;
   dotColor?: string;
 }) {
   const s = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[s.chip, selected && s.chipSelected]}
+      style={({ pressed }) => [s.chip, selected && s.chipSelected, { opacity: pressed ? 0.8 : 1 }]}
     >
-      {dotColor ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dotColor }} /> : null}
-      {icon ? <Text>{icon}</Text> : null}
+      {dotColor ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: selected ? colors.textOnAccent : dotColor }} /> : null}
+      {icon ? <Icon name={icon} size={15} color={selected ? colors.textOnAccent : iconColor ?? colors.textSecondary} /> : null}
       <Text style={[s.chipText, selected && s.chipTextSelected]}>{label}</Text>
     </Pressable>
   );
@@ -202,11 +308,12 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
 }: {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon?: IconName }[];
   value: T;
   onChange: (v: T) => void;
 }) {
   const s = useStyles();
+  const { colors, elevation } = useTheme();
   return (
     <View style={s.segmented} accessibilityRole="tablist">
       {options.map((o) => {
@@ -217,8 +324,9 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
-            style={[s.segment, selected && s.segmentSelected]}
+            style={[s.segment, selected && [s.segmentSelected, elevation]]}
           >
+            {o.icon ? <Icon name={o.icon} size={14} color={selected ? colors.textPrimary : colors.textSecondary} /> : null}
             <Text style={[s.segmentText, selected && s.segmentTextSelected]}>{o.label}</Text>
           </Pressable>
         );
@@ -227,14 +335,17 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-export function EmptyState({ icon, title, text, action }: { icon: string; title: string; text?: string; action?: ReactNode }) {
+export function EmptyState({ icon, title, text, action }: { icon: IconName; title: string; text?: string; action?: ReactNode }) {
   const s = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={s.empty}>
-      <Text style={s.emptyIcon}>{icon}</Text>
+      <View style={s.emptyIcon}>
+        <Icon name={icon} size={26} color={colors.accent} />
+      </View>
       <Text style={s.emptyTitle}>{title}</Text>
       {text ? <Text style={s.emptyText}>{text}</Text> : null}
-      {action}
+      {action ? <View style={{ marginTop: spacing.md, alignSelf: 'stretch' }}>{action}</View> : null}
     </View>
   );
 }
@@ -242,7 +353,7 @@ export function EmptyState({ icon, title, text, action }: { icon: string; title:
 export function LoadingView() {
   const { colors } = useTheme();
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
+    <View style={{ flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}>
       <ActivityIndicator size="large" color={colors.accent} />
     </View>
   );

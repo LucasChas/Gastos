@@ -1,14 +1,24 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { Button, Field, SegmentedControl, TextField } from '../components/ui';
 import { useContainer, useSession } from '../providers/AppProviders';
-import { makeStyles, spacing } from '../theme/theme';
+import { makeStyles, radius, spacing, useTheme } from '../theme/theme';
 
 const useStyles = makeStyles((c) => ({
   screen: { flex: 1, backgroundColor: c.background },
   content: { padding: spacing.xl, paddingTop: 96, gap: spacing.sm, maxWidth: 480, width: '100%', alignSelf: 'center' },
-  logo: { fontSize: 48, textAlign: 'center' },
-  title: { fontSize: 26, fontWeight: '800', color: c.textPrimary, textAlign: 'center' },
+  logo: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.lg,
+    backgroundColor: c.accentStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: spacing.md,
+  },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: c.textPrimary, textAlign: 'center' },
   subtitle: { fontSize: 15, color: c.textSecondary, textAlign: 'center', marginBottom: spacing.xl },
 }));
 
@@ -38,7 +48,7 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <Text style={s.logo}>🏠</Text>
+        <Logo icon="home" />
         <Text style={s.title}>Gastos del Hogar</Text>
         <Text style={s.subtitle}>Registrá, compará y encontrá dónde ahorrar.</Text>
         <SegmentedControl
@@ -85,7 +95,7 @@ export function HouseholdSetupScreen() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      <Text style={s.logo}>👨‍👩‍👧</Text>
+      <Logo icon="users" />
       <Text style={s.title}>Tu hogar</Text>
       <Text style={s.subtitle}>Los gastos se comparten entre todos los miembros del hogar, en tiempo real.</Text>
       <SegmentedControl
@@ -109,5 +119,15 @@ export function HouseholdSetupScreen() {
       </Field>
       <Button label="Continuar" onPress={submit} loading={loading} disabled={!value.trim()} />
     </ScrollView>
+  );
+}
+
+function Logo({ icon }: { icon: IconName }) {
+  const s = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={s.logo}>
+      <Icon name={icon} size={32} color={colors.textOnAccent} />
+    </View>
   );
 }

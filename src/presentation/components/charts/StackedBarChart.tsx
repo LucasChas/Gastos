@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Category } from '../../../domain/entities/Category';
 import type { TrendPoint } from '../../../domain/services/ExpenseAnalytics';
@@ -10,6 +10,7 @@ const HEIGHT = 200;
 const PAD = { top: 12, right: 8, bottom: 28, left: 48 };
 const GAP = 2; // separación de superficie entre segmentos
 const CORNER = 4;
+const FONT = Platform.select({ web: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', default: undefined });
 
 /** Rectángulo con esquinas superiores redondeadas (anclado a la base). */
 function topRoundedRect(x: number, y: number, w: number, h: number, r: number) {
@@ -66,7 +67,7 @@ export function StackedBarChart({
           <Line key={t} x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke={colors.gridLine} strokeWidth={1} />
         ))}
         {ticks.map((t) => (
-          <SvgText key={`l${t}`} x={PAD.left - 6} y={y(t) + 4} fontSize={10} fill={colors.textSecondary} textAnchor="end">
+          <SvgText key={`l${t}`} x={PAD.left - 6} y={y(t) + 4} fontSize={10} fontFamily={FONT} fill={colors.textTertiary} textAnchor="end">
             {formatCompactMoney(t)}
           </SvgText>
         ))}
@@ -77,6 +78,16 @@ export function StackedBarChart({
           let acc = 0;
           return (
             <Svg key={d.period.key}>
+              {isActive ? (
+                <Rect
+                  x={PAD.left + slot * i + 2}
+                  y={PAD.top - 6}
+                  width={slot - 4}
+                  height={plotH + 6 + 24}
+                  rx={10}
+                  fill={colors.surfaceMuted}
+                />
+              ) : null}
               {segments.map((seg, si) => {
                 const y0 = y(acc);
                 acc += seg.amount;
@@ -84,7 +95,7 @@ export function StackedBarChart({
                 const isTop = si === segments.length - 1;
                 const h = Math.max(0, y0 - y1 - (isTop ? 0 : GAP));
                 const fill = seriesColor(byId.get(seg.categoryId)?.color);
-                const opacity = isActive ? 1 : 0.45;
+                const opacity = 1;
                 return isTop ? (
                   <Path key={seg.categoryId} d={topRoundedRect(x, y1, barW, h, CORNER)} fill={fill} opacity={opacity} />
                 ) : (
@@ -95,6 +106,7 @@ export function StackedBarChart({
                 x={x + barW / 2}
                 y={HEIGHT - 8}
                 fontSize={11}
+                fontFamily={FONT}
                 fontWeight={isActive ? '700' : '400'}
                 fill={isActive ? colors.textPrimary : colors.textSecondary}
                 textAnchor="middle"

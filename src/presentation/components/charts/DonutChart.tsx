@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import type { CategorySlice } from '../../../domain/services/ExpenseAnalytics';
 import { formatMoney, formatPct } from '../../format';
@@ -9,6 +9,7 @@ const SIZE = 180;
 const STROKE = 26;
 const R = (SIZE - STROKE) / 2;
 const GAP_DEG = 1.5; // separación entre porciones
+const FONT = Platform.select({ web: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', default: undefined });
 
 function arcPath(startDeg: number, endDeg: number) {
   const toXY = (deg: number) => {
@@ -28,12 +29,13 @@ export function DonutChart({ slices, currency }: { slices: CategorySlice[]; curr
   const total = slices.reduce((s, x) => s + x.amount, 0);
   const focused = slices.find((s) => s.categoryId === active);
 
-  let angle = 0;
-  const arcs = slices.map((slice) => {
+  const pad = slices.length > 1 ? GAP_DEG / 2 : 0;
+  const arcs = slices.map((slice, i) => {
+    const before = slices.slice(0, i).reduce((sum, s) => sum + s.amount, 0);
+    const startAngle = (before / total) * 360;
     const sweep = (slice.amount / total) * 360;
-    const start = angle + (slices.length > 1 ? GAP_DEG / 2 : 0);
-    const end = angle + sweep - (slices.length > 1 ? GAP_DEG / 2 : 0);
-    angle += sweep;
+    const start = startAngle + pad;
+    const end = startAngle + sweep - pad;
     return { slice, start, end: Math.max(end, start + 0.5) };
   });
 
@@ -56,10 +58,10 @@ export function DonutChart({ slices, currency }: { slices: CategorySlice[]; curr
             ))}
           </G>
         )}
-        <SvgText x={SIZE / 2} y={SIZE / 2 - 4} fontSize={12} fill={colors.textSecondary} textAnchor="middle">
+        <SvgText x={SIZE / 2} y={SIZE / 2 - 4} fontSize={12} fontFamily={FONT} fill={colors.textSecondary} textAnchor="middle">
           {focused ? focused.label.split(' /')[0] : 'Total'}
         </SvgText>
-        <SvgText x={SIZE / 2} y={SIZE / 2 + 16} fontSize={15} fontWeight="700" fill={colors.textPrimary} textAnchor="middle">
+        <SvgText x={SIZE / 2} y={SIZE / 2 + 16} fontSize={15} fontFamily={FONT} fontWeight="700" fill={colors.textPrimary} textAnchor="middle">
           {focused ? formatPct(focused.pct).replace('+', '') : formatMoney(Math.round(total), currency)}
         </SvgText>
       </Svg>

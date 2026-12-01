@@ -172,6 +172,9 @@ y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-
   distribución, comparativa rubro por rubro (concepto / subcategoría / categoría) con anterior,
   promedio 3/6 meses y diferencia $ y %.
 
+- **Apariencia**: modo Sistema / Claro / Oscuro (Ajustes), recordado entre sesiones. Iconografía de línea
+  (Feather, `@expo/vector-icons`) en lugar de emojis; el campo `categories.icon` guarda el nombre del ícono.
+
 ## Próximos pasos sugeridos
 
 - Implementar gateways reales (Edge Functions) para PDF y scraping; pantalla de "Importar".

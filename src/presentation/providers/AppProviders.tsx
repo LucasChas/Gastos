@@ -4,6 +4,7 @@ import type { AuthUser } from '../../application/ports/AuthService';
 import { createContainer, type Container } from '../../di/container';
 import type { Household } from '../../domain/entities/Household';
 import { Period } from '../../domain/value-objects/Period';
+import { ThemeProvider } from '../theme/ThemeProvider';
 
 // ---------------------------------------------------------------------------
 // Inyección de dependencias (Composition Root -> React)
@@ -46,11 +47,16 @@ export function useHousehold(): Household {
 function SessionProvider({ children }: { children: ReactNode }) {
   const { repositories } = useContainer();
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
-  const [households, setHouseholds] = useState<Household[] | undefined>(undefined);
+  // Se guarda junto al id del usuario para no mostrar hogares de una sesión anterior.
+  const [households, setHouseholds] = useState<{ userId: string; list: Household[] } | undefined>(undefined);
 
-  const reloadHouseholds = useCallback(async () => {
-    setHouseholds(await repositories.households.findForCurrentUser());
-  }, [repositories]);
+  const loadHouseholds = useCallback(
+    async (userId: string) => {
+      const list = await repositories.households.findForCurrentUser().catch(() => [] as Household[]);
+      setHouseholds({ userId, list });
+    },
+    [repositories],
+  );
 
   useEffect(() => {
     let active = true;
@@ -63,19 +69,28 @@ function SessionProvider({ children }: { children: ReactNode }) {
   }, [repositories]);
 
   useEffect(() => {
-    if (user) reloadHouseholds().catch(() => setHouseholds([]));
-    else setHouseholds(undefined);
-  }, [user, reloadHouseholds]);
+    if (!user) return;
+    let active = true;
+    repositories.households
+      .findForCurrentUser()
+      .catch(() => [] as Household[])
+      .then((list) => active && setHouseholds({ userId: user.id, list }));
+    return () => {
+      active = false;
+    };
+  }, [user, repositories]);
 
   const value = useMemo<SessionState>(() => {
-    const household = households?.[0] ?? null;
+    const list = user && households?.userId === user.id ? households.list : undefined;
+    const household = list?.[0] ?? null;
     let status: SessionStatus;
     if (user === undefined) status = 'loading';
     else if (user === null) status = 'signedOut';
-    else if (households === undefined) status = 'loading';
+    else if (list === undefined) status = 'loading';
     else status = household ? 'ready' : 'noHousehold';
+    const reloadHouseholds = () => (user ? loadHouseholds(user.id) : Promise.resolve());
     return { status, user: user ?? null, household, reloadHouseholds };
-  }, [user, households, reloadHouseholds]);
+  }, [user, households, loadHouseholds]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -127,6 +142,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   );
 
   return (
+    <ThemeProvider>
     <ContainerContext.Provider value={container}>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
@@ -137,5 +153,6 @@ export function AppProviders({ children }: { children: ReactNode }) {
         </SessionProvider>
       </QueryClientProvider>
     </ContainerContext.Provider>
+    </ThemeProvider>
   );
 }
