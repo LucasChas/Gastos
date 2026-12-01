@@ -5,6 +5,7 @@ import { createContainer, type Container } from '../../di/container';
 import type { Household } from '../../domain/entities/Household';
 import { Period } from '../../domain/value-objects/Period';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { RemindersProvider } from './RemindersProvider';
 
 // ---------------------------------------------------------------------------
 // Inyección de dependencias (Composition Root -> React)
@@ -148,7 +149,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <SessionProvider>
           <PeriodProvider>
             <RealtimeSync />
-            {children}
+            <RemindersProvider>{children}</RemindersProvider>
           </PeriodProvider>
         </SessionProvider>
       </QueryClientProvider>

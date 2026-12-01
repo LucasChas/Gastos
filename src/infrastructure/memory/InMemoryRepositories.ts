@@ -9,7 +9,9 @@ import type { Household } from '../../domain/entities/Household';
 import type { PaymentMethod } from '../../domain/entities/PaymentMethod';
 import type { RecurringTemplate, RecurringTemplateDraft } from '../../domain/entities/RecurringTemplate';
 import { NotFoundError } from '../../domain/errors';
+import { slugify } from '../../domain/entities/Category';
 import type {
+  CategoryDraft,
   CategoryRepository,
   ExpenseChangeFeed,
   ExpenseRepository,
@@ -122,6 +124,19 @@ export class InMemoryExpenseRepository implements ExpenseRepository, ExpenseChan
     return { ...next };
   }
 
+  async findPendingWithDueDate(householdId: string, fromISO: string, toISO: string) {
+    return this.alive()
+      .filter(
+        (e) =>
+          e.householdId === householdId &&
+          e.status === 'pending' &&
+          e.dueDate !== null &&
+          e.dueDate >= fromISO &&
+          e.dueDate <= toISO,
+      )
+      .map((e) => ({ ...e }));
+  }
+
   async softDelete(id: string) {
     const row = this.rows.get(id);
     if (row) this.rows.set(id, { ...row, deleted: true });
@@ -131,6 +146,23 @@ export class InMemoryExpenseRepository implements ExpenseRepository, ExpenseChan
 
 export class InMemoryCategoryRepository implements CategoryRepository {
   constructor(private readonly categories: Category[]) {}
+
+  async create(draft: CategoryDraft): Promise<Category> {
+    const siblings = this.categories.filter((c) => c.parentId === draft.parentId);
+    const category: Category = {
+      id: newId('cat'),
+      householdId: draft.householdId,
+      parentId: draft.parentId,
+      slug: slugify(draft.name),
+      name: draft.name.trim(),
+      kind: draft.kind ?? 'variable',
+      icon: draft.icon,
+      color: draft.color,
+      sortOrder: Math.max(0, ...siblings.map((c) => c.sortOrder)) + 1,
+    };
+    this.categories.push(category);
+    return category;
+  }
   async findAll(householdId: string) {
     return this.categories
       .filter((c) => c.householdId === null || c.householdId === householdId)

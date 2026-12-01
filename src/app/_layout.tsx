@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { LoadingView } from '../presentation/components/ui';
 import { AppProviders, useSession } from '../presentation/providers/AppProviders';
+import { ReminderSync } from '../presentation/providers/RemindersProvider';
 import { useTheme } from '../presentation/theme/theme';
 
 function RootNavigator() {
@@ -30,6 +31,7 @@ function RootNavigator() {
   return (
     <NavigationThemeProvider value={navTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {status === 'ready' ? <ReminderSync /> : null}
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.background },

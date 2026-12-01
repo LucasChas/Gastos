@@ -8,6 +8,8 @@ import { PAYMENT_METHOD_TYPE_LABEL, type PaymentMethod } from '../../domain/enti
 import { ValidationError } from '../../domain/errors';
 import { Period } from '../../domain/value-objects/Period';
 import { parseAmount } from '../../domain/value-objects/parseAmount';
+import { nextDueDateForDay } from '../../domain/services/DueReminders';
+import { useReminders } from '../providers/RemindersProvider';
 import { DateField } from '../components/DateField';
 import { categoryIconName, Icon, PAYMENT_METHOD_ICONS } from '../components/Icon';
 import { Button, Card, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
@@ -72,6 +74,10 @@ interface FormState {
   status: ExpenseStatus;
   notes: string;
   makeRecurring: boolean;
+  hasDueDate: boolean;
+  dueDate: string;
+  /** true si la persona tocó la fecha de vencimiento (no se pisa con la sugerencia de la tarjeta). */
+  dueTouched: boolean;
 }
 
 const SOURCE_LABEL: Record<Expense['sourceType'], string> = {
@@ -101,6 +107,9 @@ function initialForm(existing: Expense | null, categories: Category[], period: P
       status: 'pending',
       notes: '',
       makeRecurring: false,
+      hasDueDate: false,
+      dueDate: initialDate(period),
+      dueTouched: false,
     };
   }
   const cat = categories.find((c) => c.id === existing.categoryId);
@@ -114,6 +123,9 @@ function initialForm(existing: Expense | null, categories: Category[], period: P
     status: existing.status,
     notes: existing.notes ?? '',
     makeRecurring: false,
+    hasDueDate: Boolean(existing.dueDate),
+    dueDate: existing.dueDate ?? existing.expenseDate,
+    dueTouched: Boolean(existing.dueDate),
   };
 }
 
@@ -153,6 +165,7 @@ function ExpenseForm({
 }) {
   const s = useStyles();
   const { colors, seriesColor } = useTheme();
+  const { prefs: reminderPrefs } = useReminders();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { register, update, remove } = useExpenseMutations();
@@ -181,6 +194,24 @@ function ExpenseForm({
     }));
   };
 
+  /** Al elegir una tarjeta con día de vencimiento, se propone la próxima fecha (editable). */
+  const selectPaymentMethod = (m: PaymentMethod) => {
+    setForm((f) => {
+      const deselect = f.paymentMethodId === m.id;
+      const next = { ...f, paymentMethodId: deselect ? null : m.id };
+      if (!deselect && m.dueDay && !f.dueTouched) {
+        next.hasDueDate = true;
+        next.dueDate = nextDueDateForDay(m.dueDay, f.expenseDate);
+      }
+      return next;
+    });
+  };
+
+  const reminderHint = !reminderPrefs.enabled
+    ? 'Los avisos están desactivados en Ajustes.'
+    : [reminderPrefs.dayBefore && 'el día anterior', reminderPrefs.sameDay && 'el mismo día'].filter(Boolean).join(' y ') +
+      ` a las ${String(reminderPrefs.hour).padStart(2, '0')}:${String(reminderPrefs.minute).padStart(2, '0')}, mientras siga pendiente.`;
+
   const save = async () => {
     const categoryId = form.categoryId ?? form.rootCategoryId;
     setErrors({});
@@ -200,6 +231,7 @@ function ExpenseForm({
             period: Period.parse(form.expenseDate),
             categoryId: categoryId!,
             paymentMethodId: form.paymentMethodId,
+            dueDate: form.hasDueDate ? form.dueDate : null,
             status: form.status,
             notes: form.notes.trim() || null,
           },
@@ -211,6 +243,7 @@ function ExpenseForm({
           expenseDate: form.expenseDate,
           categoryId: categoryId ?? '',
           paymentMethodId: form.paymentMethodId,
+          dueDate: form.hasDueDate ? form.dueDate : null,
           status: form.status,
           notes: form.notes,
           makeRecurring: form.makeRecurring,
@@ -281,6 +314,15 @@ function ExpenseForm({
         <Card>
           <Text style={s.cardTitle}>DETALLE</Text>
           <Field label="Categoría" error={errors.categoryId}>
+            {roots.length === 0 ? (
+              <View style={s.sourceNote}>
+                <Icon name="alert-triangle" size={16} color={colors.accent} />
+                <Text style={s.sourceNoteText}>
+                  No hay categorías cargadas. Falta aplicar la migración de categorías base en Supabase
+                  (supabase/migrations/20261201000100_base_categories.sql).
+                </Text>
+              </View>
+            ) : null}
             <ChipGroup>
               {roots.map((c) => (
                 <Chip
@@ -337,7 +379,7 @@ function ExpenseForm({
                   label={m.name}
                   icon={PAYMENT_METHOD_ICONS[m.type]}
                   selected={form.paymentMethodId === m.id}
-                  onPress={() => set('paymentMethodId', form.paymentMethodId === m.id ? null : m.id)}
+                  onPress={() => selectPaymentMethod(m)}
                 />
               ))}
             </ChipGroup>
@@ -356,6 +398,30 @@ function ExpenseForm({
               ]}
             />
           </Field>
+
+          <View style={s.switchRow}>
+            <View style={s.switchIcon}>
+              <Icon name="bell" size={18} color={colors.accent} />
+            </View>
+            <View style={s.switchText}>
+              <Text style={s.switchTitle}>Fecha de vencimiento</Text>
+              <Text style={s.switchHint}>
+                {form.hasDueDate ? `Te avisamos ${reminderHint}` : 'Para facturas y resúmenes con fecha límite de pago.'}
+              </Text>
+            </View>
+            <Switch
+              value={form.hasDueDate}
+              onValueChange={(v) => setForm((f) => ({ ...f, hasDueDate: v, dueTouched: true }))}
+              trackColor={{ true: colors.accent, false: colors.border }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="Tiene fecha de vencimiento"
+            />
+          </View>
+          {form.hasDueDate ? (
+            <Field label="Vence el" error={errors.dueDate}>
+              <DateField value={form.dueDate} onChange={(v) => setForm((f) => ({ ...f, dueDate: v, dueTouched: true }))} />
+            </Field>
+          ) : null}
         </Card>
 
         <Card>

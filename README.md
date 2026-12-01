@@ -24,10 +24,19 @@ npm run typecheck
    npx supabase init            # si todavía no existe supabase/config.toml
    npx supabase link --project-ref <ref>
    npx supabase db push         # aplica supabase/migrations/*
-   psql "$DATABASE_URL" -f supabase/seed.sql   # categorías base
+   # (las categorías base vienen en una migración; seed.sql ya no es obligatorio)
    ```
 2. `cp .env.example .env.local` y completar `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-3. `npm start`. Se pide login → crear hogar (o unirse con el código de invitación de otro miembro).
+3. **Mails de acceso en español** (Authentication → Emails → Templates en el panel de Supabase):
+   - *Confirm signup*: asunto `Tu código para Gastos del Hogar`, cuerpo = `supabase/templates/confirmation.html`.
+   - *Reset password*: asunto `Restablecé tu contraseña`, cuerpo = `supabase/templates/recovery.html`.
+   Ambas envían un **código de 6 dígitos** que se escribe en la app (no un link: en una app móvil el link
+   abre la Site URL, por defecto `localhost:3000`).
+   Para mandar mails a cualquier persona y con remitente propio hace falta **SMTP propio**
+   (Authentication → Emails → SMTP Settings; ej. Resend o Brevo): el SMTP de Supabase sólo envía a
+   miembros del equipo del proyecto y con un límite de pocos mails por hora.
+4. `npm start`. Se pide crear cuenta → confirmar con el código → crear hogar (o unirse con el código
+   de invitación de otro miembro).
 
 ### Generar APK / IPA
 
@@ -172,6 +181,13 @@ y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-
   distribución, comparativa rubro por rubro (concepto / subcategoría / categoría) con anterior,
   promedio 3/6 meses y diferencia $ y %.
 
+- **Vencimientos y avisos**: fecha de vencimiento opcional por gasto (las tarjetas con día de
+  vencimiento configurado la proponen sola); tarjeta "Próximos vencimientos" en el Resumen; avisos
+  locales (`expo-notifications`) el día anterior y/o el mismo día a la hora elegida en Ajustes. Se
+  reprograman al cargar, editar o pagar un gasto. En web no hay avisos (sólo la tarjeta).
+- **Categorías propias**: en Ajustes se crean categorías principales o subcategorías (ícono y color).
+- **Acceso**: mostrar/ocultar contraseña, confirmación de contraseña con requisitos, confirmación de
+  e-mail y recuperación de contraseña con código, errores en pantalla (también en web).
 - **Apariencia**: modo Sistema / Claro / Oscuro (Ajustes), recordado entre sesiones. Iconografía de línea
   (Feather, `@expo/vector-icons`) en lugar de emojis; el campo `categories.icon` guarda el nombre del ícono.
 

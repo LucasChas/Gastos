@@ -32,10 +32,23 @@ export interface ExpenseRepository {
   ): Promise<UpsertOutcome>;
   update(id: string, changes: ExpenseUpdate): Promise<Expense>;
   softDelete(id: string): Promise<void>;
+  /** Gastos pendientes con vencimiento entre dos fechas 'YYYY-MM-DD' (ambas inclusive), de cualquier mes. */
+  findPendingWithDueDate(householdId: string, fromISO: string, toISO: string): Promise<Expense[]>;
+}
+
+export interface CategoryDraft {
+  householdId: string;
+  name: string;
+  /** Categoría madre (ej. crear "Celular" dentro de "Servicios"); null = categoría principal. */
+  parentId: string | null;
+  color: string;
+  icon: string;
+  kind?: 'fixed' | 'variable';
 }
 
 export interface CategoryRepository {
   findAll(householdId: string): Promise<Category[]>;
+  create(draft: CategoryDraft): Promise<Category>;
 }
 
 export interface PaymentMethodRepository {

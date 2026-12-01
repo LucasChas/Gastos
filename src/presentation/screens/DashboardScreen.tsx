@@ -6,6 +6,7 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { CategoryBadge, Icon } from '../components/Icon';
 import { MonthSelector } from '../components/MonthSelector';
 import { MonthSummaryCard } from '../components/MonthSummaryCard';
+import { UpcomingDuesCard } from '../components/UpcomingDuesCard';
 import {
   Button,
   Card,
@@ -111,6 +112,8 @@ export function DashboardScreen() {
         ) : (
           <>
             <MonthSummaryCard summary={data.summary} currency={household.currency} />
+
+            <UpcomingDuesCard currency={household.currency} />
 
             <Card>
               <SectionHeader title="Movimientos" subtitle={`${data.summary.count} en ${period.label.toLowerCase()}`} />

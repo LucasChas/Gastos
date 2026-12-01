@@ -33,7 +33,9 @@ export function ExpenseRow({
   const { colors } = useTheme();
   const { expense, category, paymentMethod, changePct, previousAmount } = item;
   const paid = expense.status === 'paid';
-  const meta = [formatShortDate(expense.dueDate ?? expense.expenseDate), paymentMethod?.name].filter(Boolean).join(' · ');
+  const when =
+    expense.dueDate && !paid ? `Vence ${formatShortDate(expense.dueDate)}` : formatShortDate(expense.expenseDate);
+  const meta = [when, paymentMethod?.name].filter(Boolean).join(' · ');
 
   return (
     <Pressable
