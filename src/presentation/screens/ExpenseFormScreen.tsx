@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Category } from '../../domain/entities/Category';
 import type { Expense, ExpenseStatus } from '../../domain/entities/Expense';
@@ -12,6 +12,7 @@ import { nextDueDateForDay } from '../../domain/services/DueReminders';
 import { useReminders } from '../providers/RemindersProvider';
 import { DateField } from '../components/DateField';
 import { categoryIconName, Icon, PAYMENT_METHOD_ICONS } from '../components/Icon';
+import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
 import { Button, Card, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
 import { todayISO } from '../format';
 import { useCatalog, useExpense, useExpenseMutations } from '../hooks/useExpenses';
@@ -273,9 +274,9 @@ function ExpenseForm({
   const saving = register.isPending || update.isPending;
 
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={s.screen}>
       <Stack.Screen options={{ title: isEdit ? 'Editar gasto' : 'Nuevo gasto' }} />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerStyle={s.content}>
         {existing && existing.sourceType !== 'manual' ? (
           <View style={s.sourceNote}>
             <Icon name="info" size={16} color={colors.accent} />
@@ -455,12 +456,12 @@ function ExpenseForm({
             />
           </Field>
         </Card>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <View style={[s.footer, { paddingBottom: insets.bottom + spacing.md }]}>
         <Button label={isEdit ? 'Guardar cambios' : 'Guardar gasto'} icon="check" onPress={save} loading={saving} />
         {isEdit ? <Button label="Eliminar gasto" icon="trash-2" variant="danger" onPress={confirmDelete} loading={remove.isPending} /> : null}
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

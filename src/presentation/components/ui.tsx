@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, radius, spacing, typography, useTheme } from '../theme/theme';
 import { Icon, type IconName } from './Icon';
+import { useRevealOnFocus } from './KeyboardAwareScrollView';
 
 const useStyles = makeStyles((c) => ({
   card: {
@@ -257,9 +258,11 @@ export function TextField({
   const s = useStyles();
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const reveal = useRevealOnFocus();
   const handlers = {
     onFocus: (e: Parameters<NonNullable<TextInputProps['onFocus']>>[0]) => {
       setFocused(true);
+      reveal();
       onFocus?.(e);
     },
     onBlur: (e: Parameters<NonNullable<TextInputProps['onBlur']>>[0]) => {

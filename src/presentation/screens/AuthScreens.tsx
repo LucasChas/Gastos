@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthFailure, isValidEmail, passwordIssues } from '../../application/ports/AuthService';
 import { Icon, type IconName } from '../components/Icon';
+import { KeyboardAwareScrollView, useRevealOnFocus } from '../components/KeyboardAwareScrollView';
 import { Button, Card, Field, SegmentedControl, TextField } from '../components/ui';
 import { useContainer, useSession } from '../providers/AppProviders';
 import { makeStyles, radius, spacing, useTheme } from '../theme/theme';
@@ -168,6 +169,7 @@ function CodeField({ value, onChangeText, error }: { value: string; onChangeText
   const s = useStyles();
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const reveal = useRevealOnFocus();
   return (
     <TextInput
       value={value}
@@ -179,7 +181,10 @@ function CodeField({ value, onChangeText, error }: { value: string; onChangeText
       autoComplete="one-time-code"
       textContentType="oneTimeCode"
       maxLength={10}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setFocused(true);
+        reveal();
+      }}
       onBlur={() => setFocused(false)}
       accessibilityLabel="Código de verificación"
       style={[s.code, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), focused && s.codeFocused, error && s.codeError]}
@@ -231,14 +236,12 @@ function Screen({ children }: { children: ReactNode }) {
   const s = useStyles();
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentContainerStyle={[s.content, { paddingTop: insets.top + 56 }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        {children}
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <KeyboardAwareScrollView
+      style={s.screen}
+      contentContainerStyle={[s.content, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + spacing.xxl }]}
+    >
+      {children}
+    </KeyboardAwareScrollView>
   );
 }
 
