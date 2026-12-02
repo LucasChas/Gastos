@@ -50,6 +50,9 @@
     },
     "runtimeVersion": {
       "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d4f205af-d39f-4193-bb8f-d890184d3940"
     }
   }
 }
