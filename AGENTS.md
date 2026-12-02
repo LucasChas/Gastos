@@ -39,3 +39,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Plan de releases
+
+El roadmap está en `docs/RELEASES.md`. Cuando el dueño pida "aplicá release N":
+antes de escribir código, publicá un artifact de esa release con alcance,
+maquetas, cambios de datos, riesgos y las decisiones/información pendientes
+(con opciones y recomendación). Programá sólo los ítems con decisiones
+respondidas, en una rama `release-N` con PR hacia `develop`, y aclará si la
+entrega va por EAS Update o necesita APK nuevo. Actualizá la tabla "Estado".
