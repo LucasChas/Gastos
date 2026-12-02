@@ -54,6 +54,18 @@ enterarnos de los errores. Sin dependencias externas nuevas salvo Sentry.
 
 Entrega: **APK nuevo** (Sentry es nativo); el resto también llega por EAS Update.
 
+**Decisiones tomadas (2/12/2026)** — diseño previo: https://claude.ai/artifact/T47T455ctEh7Z28uwWCwAa
+
+- 1.2 — Categorías y medios de pago con gastos se **archivan**: el historial queda. Las categorías base **no** se ocultan ni se editan, pero aceptan subcategorías propias. **Cualquier miembro** puede editar.
+- 1.3 — Sin frecuencias nuevas: sólo mensual. Los gastos bimestrales se cargan a mano cuando llegan.
+- 1.4 — Busca en el **mes elegido** y, opcionalmente, en **todo el historial**.
+- 1.5 — Cualquier miembro puede borrar gastos de otro; queda registrado **"eliminado por"** y cuándo. No se contempla expulsar miembros.
+- 1.6 — Al borrar una cuenta, el hogar y sus gastos **quedan para los demás miembros**; si era el **único** miembro, se borra todo.
+- 1.7 — Pidió ideas de nombre, logo y colores (opciones en el artifact).
+- 1.9 — **No** se protege `develop`; **sí** `main` (rama productiva): PR obligatorio y chequeos en verde.
+
+**Pendiente:** 1.1 (SMTP y prueba en celular), 1.7 (elegir nombre y paleta), 1.8 (DSN de Sentry) y las preguntas cortas del artifact (nombre o e-mail en "eliminado por", restaurar eliminados, más de un hogar, alcance del cambio de monto estimado, qué hacer si falta el DSN).
+
 ---
 
 ## Release 2 — Comprobantes e importación desde PDF
@@ -135,7 +147,7 @@ Entrega: APK nuevo (almacenamiento local).
 | Release | Estado |
 |---------|--------|
 | MVP | Entregado (EAS Update configurado; falta instalar el último APK) |
-| Release 1 | Pendiente |
+| Release 1 | En diseño: decisiones parciales, faltan las preguntas del artifact |
 | Release 2 | Pendiente |
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
