@@ -1,11 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Expense, ExpenseUpdate } from '../../domain/entities/Expense';
+import type { Expense, ExpenseSearchFilters, ExpenseUpdate } from '../../domain/entities/Expense';
+import type { HouseholdMember } from '../../domain/entities/Household';
 import type { PaymentMethod } from '../../domain/entities/PaymentMethod';
-import type { RecurringTemplateDraft } from '../../domain/entities/RecurringTemplate';
+import type { RecurringTemplateDraft, RecurringTemplateUpdate } from '../../domain/entities/RecurringTemplate';
 import { slugify } from '../../domain/entities/Category';
 import type {
   CategoryDraft,
   CategoryRepository,
+  CategoryUpdate,
+  PaymentMethodUpdate,
   ExpenseChangeFeed,
   ExpenseRepository,
   HouseholdRepository,
@@ -133,23 +136,63 @@ export class SupabaseExpenseRepository implements ExpenseRepository {
   }
 
   async softDelete(id: string): Promise<void> {
+    // deleted_by lo completa la base (trigger) con el usuario autenticado.
     unwrap(await this.table().update({ deleted_at: new Date().toISOString() }).eq('id', id));
+  }
+
+  async search(householdId: string, filters: Omit<ExpenseSearchFilters, 'text'>, limit: number): Promise<Expense[]> {
+    let query = this.table().select('*').eq('household_id', householdId).is('deleted_at', null);
+    if (filters.period) query = query.eq('period', filters.period.toISODate());
+    if (filters.categoryIds?.length) query = query.in('category_id', filters.categoryIds);
+    if (filters.paymentMethodIds?.length) query = query.in('payment_method_id', filters.paymentMethodIds);
+    if (filters.status) query = query.eq('status', filters.status);
+    const rows = unwrap(
+      await query.order('expense_date', { ascending: false }).order('created_at', { ascending: false }).limit(limit),
+    );
+    return (rows as ExpenseRow[]).map(toExpense);
+  }
+
+  async findDeleted(householdId: string, limit: number): Promise<Expense[]> {
+    const rows = unwrap(
+      await this.table()
+        .select('*')
+        .eq('household_id', householdId)
+        .not('deleted_at', 'is', null)
+        .order('deleted_at', { ascending: false })
+        .limit(limit),
+    );
+    return (rows as ExpenseRow[]).map(toExpense);
+  }
+
+  async restore(id: string): Promise<Expense> {
+    const row = unwrap(await this.table().update({ deleted_at: null }).eq('id', id).select('*').single());
+    return toExpense(row as ExpenseRow);
   }
 }
 
 export class SupabaseCategoryRepository implements CategoryRepository {
   constructor(private readonly db: SupabaseClient) {}
 
-  async findAll(householdId: string) {
-    const rows = unwrap(
-      await this.db
-        .from('categories')
-        .select('*')
-        .or(`household_id.is.null,household_id.eq.${householdId}`)
-        .eq('is_archived', false)
-        .order('sort_order'),
-    );
+  async findAll(householdId: string, options: { includeArchived?: boolean } = {}) {
+    let query = this.db.from('categories').select('*').or(`household_id.is.null,household_id.eq.${householdId}`);
+    if (!options.includeArchived) query = query.eq('is_archived', false);
+    const rows = unwrap(await query.order('sort_order').order('name'));
     return (rows as CategoryRow[]).map(toCategory);
+  }
+
+  async update(id: string, changes: CategoryUpdate) {
+    const row: Record<string, unknown> = {};
+    if (changes.name !== undefined) row.name = changes.name.trim();
+    if (changes.icon !== undefined) row.icon = changes.icon;
+    if (changes.color !== undefined) row.color = changes.color;
+    // La política RLS sólo permite modificar categorías del hogar (no las del sistema).
+    const data = unwrap(await this.db.from('categories').update(row).eq('id', id).select('*').single());
+    return toCategory(data as CategoryRow);
+  }
+
+  async setArchived(id: string, archived: boolean) {
+    const data = unwrap(await this.db.from('categories').update({ is_archived: archived }).eq('id', id).select('*').single());
+    return toCategory(data as CategoryRow);
   }
 
   async create(draft: CategoryDraft) {
@@ -181,11 +224,28 @@ export class SupabaseCategoryRepository implements CategoryRepository {
 export class SupabasePaymentMethodRepository implements PaymentMethodRepository {
   constructor(private readonly db: SupabaseClient) {}
 
-  async findAll(householdId: string) {
-    const rows = unwrap(
-      await this.db.from('payment_methods').select('*').eq('household_id', householdId).eq('is_active', true).order('name'),
-    );
+  async findAll(householdId: string, options: { includeInactive?: boolean } = {}) {
+    let query = this.db.from('payment_methods').select('*').eq('household_id', householdId);
+    if (!options.includeInactive) query = query.eq('is_active', true);
+    const rows = unwrap(await query.order('name'));
     return (rows as PaymentMethodRow[]).map(toPaymentMethod);
+  }
+
+  async update(id: string, changes: PaymentMethodUpdate) {
+    const row: Record<string, unknown> = {};
+    if (changes.name !== undefined) row.name = changes.name.trim();
+    if (changes.type !== undefined) row.type = changes.type;
+    if (changes.dueDay !== undefined) row.due_day = changes.dueDay;
+    if (changes.closingDay !== undefined) row.closing_day = changes.closingDay;
+    if (changes.issuer !== undefined) row.issuer = changes.issuer;
+    if (changes.lastFour !== undefined) row.last_four = changes.lastFour;
+    const data = unwrap(await this.db.from('payment_methods').update(row).eq('id', id).select('*').single());
+    return toPaymentMethod(data as PaymentMethodRow);
+  }
+
+  async setActive(id: string, active: boolean) {
+    const data = unwrap(await this.db.from('payment_methods').update({ is_active: active }).eq('id', id).select('*').single());
+    return toPaymentMethod(data as PaymentMethodRow);
   }
 
   async create(m: Omit<PaymentMethod, 'id' | 'isActive'>) {
@@ -216,6 +276,43 @@ export class SupabaseRecurringTemplateRepository implements RecurringTemplateRep
       await this.db.from('recurring_templates').select('*').eq('household_id', householdId).eq('is_active', true),
     );
     return (rows as RecurringTemplateRow[]).map(toRecurringTemplate);
+  }
+
+  async findAll(householdId: string) {
+    const rows = unwrap(await this.db.from('recurring_templates').select('*').eq('household_id', householdId).order('concept'));
+    return (rows as RecurringTemplateRow[]).map(toRecurringTemplate);
+  }
+
+  async update(id: string, c: RecurringTemplateUpdate) {
+    const row: Record<string, unknown> = {};
+    if (c.concept !== undefined) row.concept = c.concept.trim();
+    if (c.categoryId !== undefined) row.category_id = c.categoryId;
+    if (c.paymentMethodId !== undefined) row.payment_method_id = c.paymentMethodId;
+    if (c.estimatedAmount !== undefined) row.estimated_amount = c.estimatedAmount;
+    if (c.useLastAmount !== undefined) row.use_last_amount = c.useLastAmount;
+    if (c.dueDay !== undefined) row.due_day = c.dueDay;
+    if (c.notes !== undefined) row.notes = c.notes;
+    const data = unwrap(await this.db.from('recurring_templates').update(row).eq('id', id).select('*').single());
+    return toRecurringTemplate(data as RecurringTemplateRow);
+  }
+
+  async setActive(id: string, active: boolean) {
+    const data = unwrap(
+      await this.db.from('recurring_templates').update({ is_active: active }).eq('id', id).select('*').single(),
+    );
+    return toRecurringTemplate(data as RecurringTemplateRow);
+  }
+
+  async end(id: string, lastPeriod: Period) {
+    const current = unwrap(await this.db.from('recurring_templates').select('start_period').eq('id', id).single()) as {
+      start_period: string;
+    };
+    // El CHECK de la tabla exige end_period >= start_period.
+    const end = current.start_period > lastPeriod.toISODate() ? current.start_period : lastPeriod.toISODate();
+    const data = unwrap(
+      await this.db.from('recurring_templates').update({ is_active: false, end_period: end }).eq('id', id).select('*').single(),
+    );
+    return toRecurringTemplate(data as RecurringTemplateRow);
   }
 
   async findByConcept(householdId: string, concept: string) {
@@ -264,6 +361,31 @@ export class SupabaseHouseholdRepository implements HouseholdRepository {
   async joinWithInviteCode(code: string) {
     const row = unwrap(await this.db.rpc('join_household', { p_invite_code: code }).single());
     return toHousehold(row as HouseholdRow);
+  }
+
+  async members(householdId: string): Promise<HouseholdMember[]> {
+    const rows = unwrap(await this.db.rpc('household_members_view', { p_household_id: householdId })) as {
+      user_id: string;
+      display_name: string;
+      role: 'owner' | 'member';
+      joined_at: string;
+      is_me: boolean;
+    }[];
+    return rows.map((r) => ({
+      userId: r.user_id,
+      displayName: r.display_name,
+      role: r.role,
+      joinedAt: r.joined_at,
+      isMe: r.is_me,
+    }));
+  }
+
+  async setMyDisplayName(householdId: string, name: string) {
+    unwrap(await this.db.rpc('set_my_display_name', { p_household_id: householdId, p_name: name }));
+  }
+
+  async regenerateInviteCode(householdId: string) {
+    return unwrap(await this.db.rpc('regenerate_invite_code', { p_household_id: householdId })) as string;
   }
 }
 
