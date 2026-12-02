@@ -23,8 +23,11 @@ export function ExpenseRow({
   currency,
   onPress,
   onToggleStatus,
+  showPeriod,
 }: {
   item: DashboardExpenseItem;
+  /** Antepone el mes (ej. "Oct 26"): útil en búsquedas de todo el historial. */
+  showPeriod?: boolean;
   currency: string;
   onPress: () => void;
   onToggleStatus: () => void;
@@ -35,7 +38,7 @@ export function ExpenseRow({
   const paid = expense.status === 'paid';
   const when =
     expense.dueDate && !paid ? `Vence ${formatShortDate(expense.dueDate)}` : formatShortDate(expense.expenseDate);
-  const meta = [when, paymentMethod?.name].filter(Boolean).join(' · ');
+  const meta = [showPeriod ? expense.period.shortLabel : null, when, paymentMethod?.name].filter(Boolean).join(' · ');
 
   return (
     <Pressable

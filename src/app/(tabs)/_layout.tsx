@@ -9,7 +9,7 @@ const tabIcon = (name: IconName) =>
   };
 
 /** Alto de la barra sin contar el área del sistema (botones de Android / indicador de iPhone). */
-const TAB_BAR_CONTENT_HEIGHT = 58;
+const TAB_BAR_CONTENT_HEIGHT = 64;
 
 export default function TabsLayout() {
   const { colors } = useTheme();

@@ -360,7 +360,7 @@ export class InMemoryHouseholdRepository implements HouseholdRepository {
     return [
       {
         userId: this.currentUserId,
-        displayName: this.names.get(householdId) ?? 'Vos (demo)',
+        displayName: this.names.get(householdId) ?? 'Usuario demo',
         role: 'owner',
         joinedAt: '2026-06-01T12:00:00.000Z',
         isMe: true,

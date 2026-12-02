@@ -98,12 +98,15 @@ export function DashboardScreen() {
             eyebrow={household.name}
             title="Mis gastos"
             right={
-              <IconButton
-                icon="refresh-cw"
-                label="Pre-cargar gastos fijos del mes"
-                onPress={() => prepareRecurring.mutate(period)}
-                disabled={prepareRecurring.isPending}
-              />
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <IconButton icon="search" label="Buscar gastos" onPress={() => router.push('/search')} />
+                <IconButton
+                  icon="refresh-cw"
+                  label="Pre-cargar gastos fijos del mes"
+                  onPress={() => prepareRecurring.mutate(period)}
+                  disabled={prepareRecurring.isPending}
+                />
+              </View>
             }
           />
         </View>
