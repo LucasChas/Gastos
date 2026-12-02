@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvide
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { LoadingView } from '../presentation/components/ui';
+import { UpdateBanner } from '../presentation/components/UpdateBanner';
 import { AppProviders, useSession } from '../presentation/providers/AppProviders';
 import { RemindersProvider, ReminderSync } from '../presentation/providers/RemindersProvider';
 import { useTheme } from '../presentation/theme/theme';
@@ -53,6 +54,8 @@ function RootNavigator() {
           <Stack.Screen name="expense/[id]" options={{ presentation: 'modal', title: 'Editar gasto' }} />
         </Stack.Protected>
       </Stack>
+      {/* Después del Stack para quedar por encima de las pantallas. */}
+      <UpdateBanner />
     </NavigationThemeProvider>
   );
 }
