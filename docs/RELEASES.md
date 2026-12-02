@@ -64,7 +64,10 @@ Entrega: **APK nuevo** (Sentry es nativo); el resto también llega por EAS Updat
 - 1.7 — Pidió ideas de nombre, logo y colores (opciones en el artifact).
 - 1.9 — **No** se protege `develop`; **sí** `main` (rama productiva): PR obligatorio y chequeos en verde.
 
-**Pendiente:** 1.1 (SMTP y prueba en celular), 1.7 (elegir nombre y paleta), 1.8 (DSN de Sentry) y las preguntas cortas del artifact (nombre o e-mail en "eliminado por", restaurar eliminados, más de un hogar, alcance del cambio de monto estimado, qué hacer si falta el DSN).
+**Respuestas finales:** recomendaciones aceptadas (nombre elegido por cada miembro con el e-mail de respaldo; eliminados restaurables sin límite; un hogar por persona; el monto estimado vale desde el mes siguiente; se entrega sin Sentry hasta tener el DSN). Marca: **Cuentas Claras**, paleta **Índigo**. Pedido extra: buscador con filtros por categoría/subcategoría, pagados/pendientes y medio de pago.
+
+**Entregado en la rama `release-1`:** 1.2, 1.3, 1.4, 1.5, 1.6, 1.7 y 1.9. Migración `20261202000000_release_1.sql` ya aplicada en Supabase.
+**Queda abierto:** 1.1 (SMTP y prueba en celular, del lado del dueño) y 1.8 (Sentry, cuando llegue el DSN). Proteger `main` en GitHub lo hace el dueño.
 
 ---
 
@@ -147,7 +150,7 @@ Entrega: APK nuevo (almacenamiento local).
 | Release | Estado |
 |---------|--------|
 | MVP | Entregado (EAS Update configurado; falta instalar el último APK) |
-| Release 1 | En diseño: decisiones parciales, faltan las preguntas del artifact |
+| Release 1 | Desarrollada (PR a develop); falta APK nuevo, 1.1 y 1.8 |
 | Release 2 | Pendiente |
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |

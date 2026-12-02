@@ -1,0 +1,41 @@
+name: CI
+
+# Corre en cada PR hacia main o develop, y en cada push a esas ramas.
+# Para proteger main: GitHub → Settings → Rules → exigir el chequeo "CI".
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tipos
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npx expo lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Dependencias compatibles con el SDK de Expo
+        run: npx expo-doctor

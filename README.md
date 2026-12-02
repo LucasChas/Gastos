@@ -1,4 +1,4 @@
-# Gastos del Hogar — MVP
+# Cuentas Claras (Gastos del Hogar)
 
 App móvil (Android / iOS, y web) para registrar, visualizar y comparar mes a mes los gastos del hogar:
 servicios, supermercado, tarjetas, impuestos, etc. Detecta variaciones porcentuales y te dice **dónde ajustarse**.
@@ -188,6 +188,11 @@ y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-
 - **Categorías propias**: en Ajustes se crean categorías principales o subcategorías (ícono y color).
 - **Acceso**: mostrar/ocultar contraseña, confirmación de contraseña con requisitos, confirmación de
   e-mail y recuperación de contraseña con código, errores en pantalla (también en web).
+- **Buscar** (desde el Resumen): texto, mes elegido o todo el historial, filtros por estado, categoría y
+  subcategoría y medio de pago.
+- **Ajustes**: gastos fijos (editar, pausar, dar de baja), categorías propias y medios de pago (editar y
+  archivar; las del sistema son fijas), hogar (miembros, código de invitación, gastos eliminados con quién y
+  cuándo, restaurar) y cuenta (nombre, cambiar contraseña, borrar cuenta).
 - **Apariencia**: modo Sistema / Claro / Oscuro (Ajustes), recordado entre sesiones. Iconografía de línea
   (Feather, `@expo/vector-icons`) en lugar de emojis; el campo `categories.icon` guarda el nombre del ícono.
 
