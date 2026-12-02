@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthFailure, isValidEmail, passwordIssues } from '../../application/ports/AuthService';
+import { BrandMark } from '../components/BrandMark';
 import { Icon, type IconName } from '../components/Icon';
 import { KeyboardAwareScrollView, useRevealOnFocus } from '../components/KeyboardAwareScrollView';
 import { Button, Card, Field, SegmentedControl, TextField } from '../components/ui';
@@ -216,14 +217,21 @@ function messageOf(e: unknown): string {
   return e instanceof AuthFailure ? e.message : 'Algo salió mal. Probá de nuevo en un momento.';
 }
 
-function Header({ icon, title, children }: { icon: IconName; title: string; children?: ReactNode }) {
+/** `icon: 'brand'` muestra el logo de la app; si no, un ícono sobre el mismo cuadrado. */
+function Header({ icon, title, children }: { icon: IconName | 'brand'; title: string; children?: ReactNode }) {
   const s = useStyles();
   const { colors } = useTheme();
   return (
     <View>
-      <View style={s.logo}>
-        <Icon name={icon} size={28} color={colors.textOnAccent} />
-      </View>
+      {icon === 'brand' ? (
+        <View style={{ alignSelf: 'center', marginBottom: spacing.lg }}>
+          <BrandMark size={64} />
+        </View>
+      ) : (
+        <View style={s.logo}>
+          <Icon name={icon} size={28} color={colors.textOnAccent} />
+        </View>
+      )}
       <Text style={s.title} accessibilityRole="header">
         {title}
       </Text>
@@ -440,7 +448,7 @@ export function LoginScreen() {
   const isSignUp = mode === 'signUp';
   return (
     <Screen>
-      <Header icon="home" title="Gastos del Hogar">
+      <Header icon="brand" title="Cuentas Claras">
         Registrá, compará y encontrá dónde ahorrar.
       </Header>
       <Card style={s.card}>
