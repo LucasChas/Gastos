@@ -37,6 +37,9 @@
     "scheme": "gastoshogar",
     "experiments": {
       "typedRoutes": true
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
     }
   }
 }
