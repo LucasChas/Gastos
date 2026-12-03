@@ -40,7 +40,12 @@
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "db:start": "npx -y supabase@3.5.0 start",
+    "db:stop": "npx -y supabase@3.5.0 stop",
+    "db:reset": "npx -y supabase@3.5.0 db reset",
+    "db:status": "npx -y supabase@3.5.0 status",
+    "db:new": "npx -y supabase@3.5.0 migration new"
   },
   "private": true
 }

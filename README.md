@@ -38,6 +38,22 @@ npm run typecheck
 4. `npm start`. Se pide crear cuenta → confirmar con el código → crear hogar (o unirse con el código
    de invitación de otro miembro).
 
+### Supabase local (desarrollo)
+
+`develop` usa una base local en tu PC, separada de la de producción. Requiere Docker Desktop.
+
+```bash
+npm run db:start
+```
+
+Copiá `.env.example` a `.env.local` y poné la *Publishable key* que imprime ese comando. Después `npm start`
+como siempre; en Expo Go la app usa sola la IP de tu PC. Otros comandos:
+
+- `npm run db:reset`: rehace la base local con todas las migraciones (borra los datos locales).
+- `npm run db:new <nombre>`: crea una migración nueva en `supabase/migrations`.
+- `npm run db:stop`: apaga la base local.
+- Studio (tablas y datos): http://127.0.0.1:54323 · Mails de prueba: http://127.0.0.1:54324
+
 ### Ramas, pruebas y producción
 
 - **`develop`**: se prueba local con `npm start` (Expo Go). No genera APK.
