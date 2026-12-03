@@ -52,7 +52,7 @@ como siempre; en Expo Go la app usa sola la IP de tu PC. Otros comandos:
 - `npm run db:reset`: rehace la base local con todas las migraciones (borra los datos locales).
 - `npm run db:new <nombre>`: crea una migración nueva en `supabase/migrations`.
 - `npm run db:stop`: apaga la base local.
-- Studio (tablas y datos): http://127.0.0.1:54323 · Mails de prueba: http://127.0.0.1:54324
+- Studio (tablas y datos): http://127.0.0.1:55323 · Mails de prueba: http://127.0.0.1:55324
 
 ### Ramas, pruebas y producción
 
