@@ -38,12 +38,20 @@ npm run typecheck
 4. `npm start`. Se pide crear cuenta → confirmar con el código → crear hogar (o unirse con el código
    de invitación de otro miembro).
 
-### Generar APK / IPA
+### Ramas, pruebas y producción
+
+- **`develop`**: se prueba local con `npm start` (Expo Go). No genera APK.
+- **`main`**: producción. Se actualiza sólo con un PR desde `develop`. Al mergear, GitHub Actions publica
+  una actualización automática (EAS Update, canal `production`) que la app instalada descarga sola.
+  Requiere el secreto `EXPO_TOKEN` en GitHub (expo.dev → Access tokens).
+- **APK** (sólo desde `main`, cuando cambia algo nativo como el ícono o una dependencia nativa):
 
 ```bash
-npx eas-cli@latest build --profile preview --platform android   # APK instalable
-npx eas-cli@latest build --profile production --platform ios
+npx eas-cli@latest build -p android --profile production
 ```
+
+Las variables de Supabase para el APK y las actualizaciones viven en el entorno `production` de EAS
+(`eas env:set --environment production ...`).
 
 ## Arquitectura
 

@@ -14,9 +14,12 @@ Cuando el dueño del proyecto dice **"aplicá release N"**:
 2. El dueño responde las decisiones. Sin respuesta, no se programa ese ítem.
 3. Se desarrolla en una rama `release-N`, con tests, lint y prueba en la
    versión web; se abre un PR hacia `develop`.
-4. Se entrega: si el cambio es sólo JavaScript, por **EAS Update**
-   (`eas update --channel preview --environment preview`); si agrega algo
-   nativo, con **APK nuevo**. Siempre se aclara cuál de los dos aplica.
+4. Se prueba en `develop` de forma local (`npx expo start`, Expo Go).
+5. Se entrega con un PR de `develop` a `main` (producción). Al mergearlo,
+   GitHub Actions publica solo la actualización en el canal `production`. Si la
+   release toca algo nativo, además hace falta **APK nuevo** desde `main`
+   (`npx eas-cli@latest build -p android --profile production`). Siempre se
+   aclara cuál de los dos aplica.
 
 Prioridades: **P1** necesario para el uso diario · **P2** automatiza o suma
 valor · **P3** calidad y mantenimiento. Esfuerzo: **S** chico · **M** mediano · **L** grande.

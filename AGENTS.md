@@ -48,3 +48,16 @@ maquetas, cambios de datos, riesgos y las decisiones/información pendientes
 (con opciones y recomendación). Programá sólo los ítems con decisiones
 respondidas, en una rama `release-N` con PR hacia `develop`, y aclará si la
 entrega va por EAS Update o necesita APK nuevo. Actualizá la tabla "Estado".
+
+## Ramas y entrega
+
+- `develop`: integración y pruebas. Se prueba **local** con `npx expo start`
+  (Expo Go). No genera APK ni publica actualizaciones.
+- `main`: **producción** (la app instalada en los celulares de la familia).
+  Sólo entra por PR desde `develop`. Cada push a `main` corre
+  `.github/workflows/deploy-production.yml`, que publica un EAS Update en el
+  canal `production`.
+- APK: sólo desde `main`, con `npx eas-cli@latest build -p android --profile production`.
+  Hace falta cuando un cambio toca algo nativo (dependencia nativa, ícono,
+  splash, plugins de app.json): con runtime `fingerprint` la actualización no
+  llega a APKs incompatibles. Avisá siempre si un cambio requiere APK.
