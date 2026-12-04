@@ -66,7 +66,7 @@ entrega va por EAS Update o necesita APK nuevo. Actualizá la tabla "Estado".
 ## Base de datos: local y producción
 
 - Configuración local en `supabase/config.jsonc` (CLI fija en 3.5.0 por los
-  scripts `db:*`). Los mails locales se ven en Mailpit: http://127.0.0.1:55324.
+  scripts `db:*`). Los mails locales se ven en Mailpit: http://127.0.0.1:44324.
 - Cambios de esquema: `npm run db:new <nombre>` crea la migración; probala con
   `npm run db:reset` (rehace la base local con todas las migraciones).
 - A producción (proyecto `wmttpotrcefuuobvucje`) las migraciones se aplican

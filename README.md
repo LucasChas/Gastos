@@ -52,7 +52,12 @@ como siempre; en Expo Go la app usa sola la IP de tu PC. Otros comandos:
 - `npm run db:reset`: rehace la base local con todas las migraciones (borra los datos locales).
 - `npm run db:new <nombre>`: crea una migración nueva en `supabase/migrations`.
 - `npm run db:stop`: apaga la base local.
-- Studio (tablas y datos): http://127.0.0.1:55323 · Mails de prueba: http://127.0.0.1:55324
+- Studio (tablas y datos): http://127.0.0.1:44323 · Mails de prueba: http://127.0.0.1:44324
+
+Usa los puertos 44320–44329 (no los 543xx de otros proyectos Supabase). En Windows, si `db:start` falla con
+*"An attempt was made to access a socket in a way forbidden"*, el puerto cae en un rango reservado por
+Hyper-V/WSL: revisalo con `netsh interface ipv4 show excludedportrange protocol=tcp` y cambiá los puertos en
+`supabase/config.jsonc`.
 
 ### Ramas, pruebas y producción
 
