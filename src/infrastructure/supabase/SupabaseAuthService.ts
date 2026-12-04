@@ -5,6 +5,7 @@ const toAuthUser = (u: User | null | undefined): AuthUser | null => (u ? { id: u
 
 const MESSAGES: Record<AuthFailureCode, string> = {
   invalid_credentials: 'E-mail o contraseña incorrectos.',
+  wrong_current_password: 'La contraseña actual no es correcta.',
   email_not_confirmed: 'Todavía no confirmaste tu e-mail. Ingresá el código que te enviamos.',
   user_already_exists: 'Ya existe una cuenta con ese e-mail. Probá ingresar o recuperar la contraseña.',
   weak_password: 'La contraseña es muy débil. Usá al menos 8 caracteres con letras y números.',
@@ -101,6 +102,33 @@ export class SupabaseAuthService implements AuthService {
   async updatePassword(newPassword: string) {
     const { error } = await this.db.auth.updateUser({ password: newPassword });
     if (error) throw toFailure(error);
+  }
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    const { data } = await this.db.auth.getSession();
+    const email = data.session?.user.email;
+    if (!email) throw new AuthFailure('unknown', MESSAGES.unknown);
+    // Verifica la contraseña actual volviendo a iniciar sesión (no cambia la sesión de otro usuario).
+    const check = await this.db.auth.signInWithPassword({ email, password: currentPassword });
+    if (check.error) {
+      const failure = toFailure(check.error);
+      if (failure.code === 'invalid_credentials') throw new AuthFailure('wrong_current_password', MESSAGES.wrong_current_password);
+      throw failure;
+    }
+    const { error } = await this.db.auth.updateUser({ password: newPassword });
+    if (error) throw toFailure(error);
+  }
+
+  async deleteAccount() {
+    const { error } = await this.db.rpc('delete_my_account');
+    if (error) {
+      throw new AuthFailure(
+        'server_error',
+        'No se pudo borrar la cuenta. Probá de nuevo en unos minutos; no se borró nada.',
+      );
+    }
+    // El usuario ya no existe en el servidor: se cierra sólo la sesión local.
+    await this.db.auth.signOut({ scope: 'local' });
   }
 
   async signOut() {

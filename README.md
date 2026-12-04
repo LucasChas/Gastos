@@ -1,4 +1,4 @@
-# Gastos del Hogar — MVP
+# Cuentas Claras (Gastos del Hogar)
 
 App móvil (Android / iOS, y web) para registrar, visualizar y comparar mes a mes los gastos del hogar:
 servicios, supermercado, tarjetas, impuestos, etc. Detecta variaciones porcentuales y te dice **dónde ajustarse**.
@@ -38,12 +38,41 @@ npm run typecheck
 4. `npm start`. Se pide crear cuenta → confirmar con el código → crear hogar (o unirse con el código
    de invitación de otro miembro).
 
-### Generar APK / IPA
+### Supabase local (desarrollo)
+
+`develop` usa una base local en tu PC, separada de la de producción. Requiere Docker Desktop.
 
 ```bash
-npx eas-cli@latest build --profile preview --platform android   # APK instalable
-npx eas-cli@latest build --profile production --platform ios
+npm run db:start
 ```
+
+Copiá `.env.example` a `.env.local` y poné la *Publishable key* que imprime ese comando. Después `npm start`
+como siempre; en Expo Go la app usa sola la IP de tu PC. Otros comandos:
+
+- `npm run db:reset`: rehace la base local con todas las migraciones (borra los datos locales).
+- `npm run db:new <nombre>`: crea una migración nueva en `supabase/migrations`.
+- `npm run db:stop`: apaga la base local.
+- Studio (tablas y datos): http://127.0.0.1:44323 · Mails de prueba: http://127.0.0.1:44324
+
+Usa los puertos 44320–44329 (no los 543xx de otros proyectos Supabase). En Windows, si `db:start` falla con
+*"An attempt was made to access a socket in a way forbidden"*, el puerto cae en un rango reservado por
+Hyper-V/WSL: revisalo con `netsh interface ipv4 show excludedportrange protocol=tcp` y cambiá los puertos en
+`supabase/config.jsonc`.
+
+### Ramas, pruebas y producción
+
+- **`develop`**: se prueba local con `npm start` (Expo Go). No genera APK.
+- **`main`**: producción. Se actualiza sólo con un PR desde `develop`. Al mergear, GitHub Actions publica
+  una actualización automática (EAS Update, canal `production`) que la app instalada descarga sola.
+  Requiere el secreto `EXPO_TOKEN` en GitHub (expo.dev → Access tokens).
+- **APK** (sólo desde `main`, cuando cambia algo nativo como el ícono o una dependencia nativa):
+
+```bash
+npx eas-cli@latest build -p android --profile production
+```
+
+Las variables de Supabase para el APK y las actualizaciones viven en el entorno `production` de EAS
+(`eas env:set --environment production ...`).
 
 ## Arquitectura
 
@@ -188,6 +217,11 @@ y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-
 - **Categorías propias**: en Ajustes se crean categorías principales o subcategorías (ícono y color).
 - **Acceso**: mostrar/ocultar contraseña, confirmación de contraseña con requisitos, confirmación de
   e-mail y recuperación de contraseña con código, errores en pantalla (también en web).
+- **Buscar** (desde el Resumen): texto, mes elegido o todo el historial, filtros por estado, categoría y
+  subcategoría y medio de pago.
+- **Ajustes**: gastos fijos (editar, pausar, dar de baja), categorías propias y medios de pago (editar y
+  archivar; las del sistema son fijas), hogar (miembros, código de invitación, gastos eliminados con quién y
+  cuándo, restaurar) y cuenta (nombre, cambiar contraseña, borrar cuenta).
 - **Apariencia**: modo Sistema / Claro / Oscuro (Ajustes), recordado entre sesiones. Iconografía de línea
   (Feather, `@expo/vector-icons`) en lugar de emojis; el campo `categories.icon` guarda el nombre del ícono.
 

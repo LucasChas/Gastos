@@ -52,6 +52,12 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="expense/new" options={{ presentation: 'modal', title: 'Nuevo gasto' }} />
           <Stack.Screen name="expense/[id]" options={{ presentation: 'modal', title: 'Editar gasto' }} />
+          <Stack.Screen name="search" options={{ title: 'Buscar' }} />
+          <Stack.Screen name="settings/recurring" options={{ title: 'Gastos fijos' }} />
+          <Stack.Screen name="settings/categories" options={{ title: 'Categorías' }} />
+          <Stack.Screen name="settings/payment-methods" options={{ title: 'Medios de pago' }} />
+          <Stack.Screen name="settings/household" options={{ title: 'Hogar' }} />
+          <Stack.Screen name="settings/account" options={{ title: 'Tu cuenta' }} />
         </Stack.Protected>
       </Stack>
       {/* Después del Stack para quedar por encima de las pantallas. */}

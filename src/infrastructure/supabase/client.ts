@@ -1,10 +1,16 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
+import { resolveSupabaseUrl } from './resolveUrl';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const rawUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+// En desarrollo con Expo Go, una URL local (Supabase en la PC) se reescribe a la IP de la PC.
+const url =
+  rawUrl && __DEV__ && Platform.OS !== 'web' ? resolveSupabaseUrl(rawUrl, Constants.expoConfig?.hostUri) : rawUrl;
 
 export const isSupabaseConfigured = Boolean(url && anonKey);
 

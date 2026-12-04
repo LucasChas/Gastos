@@ -11,7 +11,12 @@ export interface Category {
   icon: string | null;
   color: string | null;
   sortOrder: number;
+  /** Archivada: no se ofrece para gastos nuevos; su historial queda. */
+  isArchived?: boolean;
 }
+
+/** Categoría base del sistema (compartida por todos los hogares): no se edita ni se archiva. */
+export const isSystemCategory = (c: Pick<Category, 'householdId'>) => c.householdId === null;
 
 /** Slugs de las categorías base (ver supabase/seed.sql). */
 export const BASE_CATEGORY_SLUGS = {

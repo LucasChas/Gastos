@@ -16,6 +16,8 @@ import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
 import { Button, Card, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
 import { todayISO } from '../format';
 import { useCatalog, useExpense, useExpenseMutations } from '../hooks/useExpenses';
+import { useMembers } from '../hooks/useManagement';
+import { memberLabel } from '../../domain/entities/Household';
 import { useSelectedPeriod } from '../providers/AppProviders';
 import { makeStyles, spacing, useTheme } from '../theme/theme';
 
@@ -170,6 +172,7 @@ function ExpenseForm({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { register, update, remove } = useExpenseMutations();
+  const members = useMembers();
   const isEdit = Boolean(expenseId);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -264,7 +267,7 @@ function ExpenseForm({
       close();
     };
     if (Platform.OS === 'web') return void doDelete();
-    Alert.alert('Eliminar gasto', '¿Seguro que querés eliminar este gasto?', [
+    Alert.alert('Eliminar gasto', 'Va a quedar en Ajustes › Hogar › Gastos eliminados, donde cualquiera del hogar lo puede restaurar.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Eliminar', style: 'destructive', onPress: () => void doDelete() },
     ]);
@@ -277,11 +280,13 @@ function ExpenseForm({
     <View style={s.screen}>
       <Stack.Screen options={{ title: isEdit ? 'Editar gasto' : 'Nuevo gasto' }} />
       <KeyboardAwareScrollView contentContainerStyle={s.content}>
-        {existing && existing.sourceType !== 'manual' ? (
+        {existing ? (
           <View style={s.sourceNote}>
             <Icon name="info" size={16} color={colors.accent} />
             <Text style={s.sourceNoteText}>
-              {SOURCE_LABEL[existing.sourceType]}
+              {existing.sourceType === 'recurring' || !existing.createdBy
+                ? SOURCE_LABEL[existing.sourceType]
+                : `Cargado por ${memberLabel(existing.createdBy, members.data ?? [])}`}
               {existing.isEstimated ? ' · monto estimado, confirmalo con la factura' : ''}
             </Text>
           </View>

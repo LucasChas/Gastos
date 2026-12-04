@@ -19,6 +19,8 @@ import { GetMonthlyDashboard } from '../application/use-cases/GetMonthlyDashboar
 import { GetMonthlyStatistics } from '../application/use-cases/GetMonthlyStatistics';
 import { IngestExpenses } from '../application/use-cases/IngestExpenses';
 import { GetUpcomingDues } from '../application/use-cases/GetUpcomingDues';
+import { ManageCatalog } from '../application/use-cases/ManageCatalog';
+import { SearchExpenses } from '../application/use-cases/SearchExpenses';
 import { ManageExpense } from '../application/use-cases/ManageExpense';
 import type { ReminderScheduler } from '../application/ports/ReminderScheduler';
 import { ExpoReminderScheduler } from '../infrastructure/notifications/ExpoReminderScheduler';
@@ -79,6 +81,8 @@ export interface Container {
     getMonthlyStatistics: GetMonthlyStatistics;
     manageExpense: ManageExpense;
     getUpcomingDues: GetUpcomingDues;
+    searchExpenses: SearchExpenses;
+    manageCatalog: ManageCatalog;
   };
   reminders: ReminderScheduler;
 }
@@ -115,6 +119,10 @@ function demoRepositories(): Repositories {
       resendSignupCode: async () => {},
       requestPasswordReset: async () => {},
       updatePassword: async () => {},
+      changePassword: async () => {},
+      deleteAccount: async () => {
+        throw new Error('En el modo demo no hay una cuenta para borrar.');
+      },
       signOut: async () => {},
     },
   };
@@ -148,6 +156,8 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
       getMonthlyStatistics: new GetMonthlyStatistics(repositories.expenses, repositories.categories),
       manageExpense: new ManageExpense(repositories.expenses),
       getUpcomingDues: new GetUpcomingDues(repositories.expenses, repositories.categories),
+      searchExpenses: new SearchExpenses(repositories.expenses, repositories.categories, repositories.paymentMethods),
+      manageCatalog: new ManageCatalog(repositories.categories, repositories.paymentMethods, repositories.templates),
     },
   };
 }
