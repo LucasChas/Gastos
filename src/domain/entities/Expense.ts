@@ -38,6 +38,24 @@ export interface Expense {
   isEstimated: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Usuario que lo cargó (null si se borró su cuenta o lo generó el sistema). */
+  createdBy?: string | null;
+  /** Fecha de eliminación (soft delete); null = vigente. */
+  deletedAt?: string | null;
+  /** Quién lo eliminó (lo registra la base de datos). */
+  deletedBy?: string | null;
+}
+
+/** Filtros de búsqueda de gastos. Todos opcionales; sin filtros = todo. */
+export interface ExpenseSearchFilters {
+  /** Texto libre: concepto o notas, sin distinguir mayúsculas ni acentos. */
+  text?: string;
+  /** Mes a buscar; null/undefined = todo el historial. */
+  period?: Period | null;
+  /** Categorías (incluye subcategorías ya expandidas por el caso de uso). */
+  categoryIds?: string[];
+  paymentMethodIds?: string[];
+  status?: ExpenseStatus | null;
 }
 
 /**

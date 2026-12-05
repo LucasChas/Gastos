@@ -1,0 +1,82 @@
+name: Producción
+
+# Cada push a main (o sea, cada PR de develop que se mergea) publica una
+# actualización automática (EAS Update) en el canal "production": es el que usa
+# el APK instalado en los celulares de la familia. Develop no publica nada: se
+# prueba local con `npx expo start`.
+#
+# Requiere el secreto EXPO_TOKEN en GitHub (Settings → Secrets and variables →
+# Actions). Sin él, el workflow avisa y no publica.
+#
+# Si un cambio toca algo nativo (dependencia nativa, ícono, app.json), la
+# actualización no les llega a los APK viejos (runtime "fingerprint" distinto):
+# hay que generar un APK nuevo con `npx eas-cli@latest build -p android --profile production`.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo lint
+      - run: npm test
+
+  publish:
+    name: Publicar actualización
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: ¿Hay EXPO_TOKEN?
+        id: token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::Falta el secreto EXPO_TOKEN: no se publicó la actualización. Crealo en expo.dev → Access tokens y cargalo en GitHub → Settings → Secrets and variables → Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        if: steps.token.outputs.ok == 'true'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+        if: steps.token.outputs.ok == 'true'
+
+      - name: EAS Update → canal production
+        if: steps.token.outputs.ok == 'true'
+        env:
+          # Por variable de entorno, nunca interpolado en el script: evita inyección de comandos.
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          MESSAGE="$(printf '%s' "${COMMIT_MESSAGE:-Publicación manual}" | head -n 1)"
+          eas update --channel production --environment production --message "$MESSAGE" --non-interactive

@@ -30,7 +30,18 @@ export class ManageExpense {
     return this.expenses.update(id, { status });
   }
 
+  /** Cualquier miembro puede eliminar; la base registra quién y cuándo. */
   delete(id: string): Promise<void> {
     return this.expenses.softDelete(id);
+  }
+
+  /** Gastos eliminados del hogar, del más reciente al más antiguo. */
+  listDeleted(householdId: string, limit = 100): Promise<Expense[]> {
+    return this.expenses.findDeleted(householdId, limit);
+  }
+
+  /** Cualquier miembro puede restaurar, sin límite de tiempo. */
+  restore(id: string): Promise<Expense> {
+    return this.expenses.restore(id);
   }
 }

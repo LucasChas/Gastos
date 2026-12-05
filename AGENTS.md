@@ -48,3 +48,35 @@ maquetas, cambios de datos, riesgos y las decisiones/información pendientes
 (con opciones y recomendación). Programá sólo los ítems con decisiones
 respondidas, en una rama `release-N` con PR hacia `develop`, y aclará si la
 entrega va por EAS Update o necesita APK nuevo. Actualizá la tabla "Estado".
+
+## Ramas y entrega
+
+- `develop`: integración y pruebas. Se prueba **local** con `npx expo start`
+  (Expo Go) contra un **Supabase local** (`npm run db:start`, Docker), separado
+  de producción. No genera APK ni publica actualizaciones.
+- `main`: **producción** (la app instalada en los celulares de la familia).
+  Sólo entra por PR desde `develop`. Cada push a `main` corre
+  `.github/workflows/deploy-production.yml`, que publica un EAS Update en el
+  canal `production`.
+- APK: sólo desde `main`, con `npx eas-cli@latest build -p android --profile production`.
+  Hace falta cuando un cambio toca algo nativo (dependencia nativa, ícono,
+  splash, plugins de app.json): con runtime `fingerprint` la actualización no
+  llega a APKs incompatibles. Avisá siempre si un cambio requiere APK.
+
+## Base de datos: local y producción
+
+- Configuración local en `supabase/config.jsonc` (CLI fija en 3.5.0 por los
+  scripts `db:*`). Los mails locales se ven en Mailpit: http://127.0.0.1:44324.
+- Cambios de esquema: `npm run db:new <nombre>` crea la migración; probala con
+  `npm run db:reset` (rehace la base local con todas las migraciones).
+- **Los datos de producción no se borran nunca.** Prohibido `db reset`, `--linked`
+  con comandos destructivos, `drop`/`truncate` de tablas con datos o cualquier
+  migración que pierda información. Las migraciones son **aditivas** (tablas,
+  columnas con default, índices, funciones); un renombre o cambio de tipo se
+  hace en pasos compatibles. `npm run db:*` sólo toca la base local.
+- Datos de prueba sólo en la base local (`supabase/seed.sql`), nunca en producción.
+- A producción (proyecto `wmttpotrcefuuobvucje`) las migraciones se aplican
+  **recién al pasar a `main`**, y siempre antes de publicar el código que las
+  usa. El historial de producción usa las mismas versiones que los archivos de
+  `supabase/migrations`: si aplicás una con una herramienta que asigna otra
+  versión, alineala después para que `supabase db push` no intente repetirlas.

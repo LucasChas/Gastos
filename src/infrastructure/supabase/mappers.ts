@@ -30,6 +30,9 @@ export interface ExpenseRow {
   is_estimated: boolean;
   created_at: string;
   updated_at: string;
+  created_by?: string | null;
+  deleted_at?: string | null;
+  deleted_by?: string | null;
 }
 
 export interface CategoryRow {
@@ -42,6 +45,7 @@ export interface CategoryRow {
   icon: string | null;
   color: string | null;
   sort_order: number;
+  is_archived?: boolean;
 }
 
 export interface PaymentMethodRow {
@@ -99,6 +103,9 @@ export const toExpense = (r: ExpenseRow): Expense => ({
   isEstimated: r.is_estimated,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+  createdBy: r.created_by ?? null,
+  deletedAt: r.deleted_at ?? null,
+  deletedBy: r.deleted_by ?? null,
 });
 
 export const fromDraft = (d: PersistableExpenseDraft, userId: string | null) => ({
@@ -147,6 +154,7 @@ export const toCategory = (r: CategoryRow): Category => ({
   icon: r.icon,
   color: r.color,
   sortOrder: r.sort_order,
+  isArchived: r.is_archived ?? false,
 });
 
 export const toPaymentMethod = (r: PaymentMethodRow): PaymentMethod => ({

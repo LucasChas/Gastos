@@ -14,9 +14,12 @@ Cuando el dueño del proyecto dice **"aplicá release N"**:
 2. El dueño responde las decisiones. Sin respuesta, no se programa ese ítem.
 3. Se desarrolla en una rama `release-N`, con tests, lint y prueba en la
    versión web; se abre un PR hacia `develop`.
-4. Se entrega: si el cambio es sólo JavaScript, por **EAS Update**
-   (`eas update --channel preview --environment preview`); si agrega algo
-   nativo, con **APK nuevo**. Siempre se aclara cuál de los dos aplica.
+4. Se prueba en `develop` de forma local (`npx expo start`, Expo Go).
+5. Se entrega con un PR de `develop` a `main` (producción). Al mergearlo,
+   GitHub Actions publica solo la actualización en el canal `production`. Si la
+   release toca algo nativo, además hace falta **APK nuevo** desde `main`
+   (`npx eas-cli@latest build -p android --profile production`). Siempre se
+   aclara cuál de los dos aplica.
 
 Prioridades: **P1** necesario para el uso diario · **P2** automatiza o suma
 valor · **P3** calidad y mantenimiento. Esfuerzo: **S** chico · **M** mediano · **L** grande.
@@ -64,7 +67,12 @@ Entrega: **APK nuevo** (Sentry es nativo); el resto también llega por EAS Updat
 - 1.7 — Pidió ideas de nombre, logo y colores (opciones en el artifact).
 - 1.9 — **No** se protege `develop`; **sí** `main` (rama productiva): PR obligatorio y chequeos en verde.
 
-**Pendiente:** 1.1 (SMTP y prueba en celular), 1.7 (elegir nombre y paleta), 1.8 (DSN de Sentry) y las preguntas cortas del artifact (nombre o e-mail en "eliminado por", restaurar eliminados, más de un hogar, alcance del cambio de monto estimado, qué hacer si falta el DSN).
+**Respuestas finales:** recomendaciones aceptadas (nombre elegido por cada miembro con el e-mail de respaldo; eliminados restaurables sin límite; un hogar por persona; el monto estimado vale desde el mes siguiente; se entrega sin Sentry hasta tener el DSN). Marca: **Cuentas Claras**, paleta **Índigo**. Pedido extra: buscador con filtros por categoría/subcategoría, pagados/pendientes y medio de pago.
+
+**Entregado en la rama `release-1`:** 1.2, 1.3, 1.4, 1.5, 1.6, 1.7 y 1.9. Migración `20261202000000_release_1.sql` ya aplicada en Supabase.
+**Queda abierto:** 1.1 (SMTP y prueba en celular, del lado del dueño). Proteger `main` en GitHub lo hace el dueño.
+
+**Cierre (5/12/2026):** 1.8 Sentry **sale de R1**: se suma en el próximo APK que haga falta, cuando haya DSN. El APK de R1 ya incluye los módulos nativos de Release 2 (cámara/galería `expo-image-picker`, selector de archivos `expo-document-picker`, `expo-file-system`) para que R2 llegue por EAS Update sin reinstalar.
 
 ---
 
@@ -79,6 +87,7 @@ Objetivo: dejar de tipear montos de tarjetas y servicios. Depende de Release 1
 | 2.2 | Pantalla "Importar" y parser del resumen de **Tarjeta Naranja** | P2 | L |
 | 2.3 | Parser de la factura de **luz** | P2 | M |
 | 2.4 | Pre-carga de gastos fijos desde el servidor el día 1 (Edge Function + cron) | P2 | S |
+| 2.5 | Datos ficticios de varios meses en la base **local** para probar buscadores, estadísticas y rendimiento | P3 | S |
 
 **Decisiones e información que hacen falta**
 
@@ -86,8 +95,11 @@ Objetivo: dejar de tipear montos de tarjetas y servicios. Depende de Release 1
 - 2.2 — **2 o 3 resúmenes PDF reales** de meses distintos (tapando nombre, dirección y número completo de tarjeta; sin tocar montos ni fechas). Decisión clave: ¿se importa **sólo el total del resumen** como un gasto, o **cada consumo** (con cuotas) por separado? ¿El PDF tiene contraseña?
 - 2.3 — Proveedor de luz (Edenor, Edesur, EPEC…) y **2 o 3 facturas PDF**.
 - 2.4 — Hora de la pre-carga (propuesta: día 1 a las 6:00 de Argentina).
+- 2.5 — Cuántos meses y cuántos gastos por mes (propuesta: 18 meses, ~40 gastos por mes, con inflación simulada). Sólo en la base local.
 
-Entrega: APK nuevo si se usa la cámara o el selector de archivos; si no, EAS Update.
+Diseño previo (5/12/2026): https://claude.ai/artifact/SMNmqNsqXr5WUZ4YduAAh9 — decisiones D1 a D11.
+
+Entrega: **EAS Update** (los módulos nativos ya van en el APK de Release 1). 2.4 se despliega en Supabase al pasar a `main`.
 
 ---
 
@@ -146,9 +158,9 @@ Entrega: APK nuevo (almacenamiento local).
 
 | Release | Estado |
 |---------|--------|
-| MVP | Entregado (EAS Update configurado; falta instalar el último APK) |
-| Release 1 | En diseño: decisiones parciales, faltan las preguntas del artifact |
-| Release 2 | Pendiente |
+| MVP | Entregado |
+| Release 1 | En entrega: merge a `main` y **APK nuevo** (cambió lo nativo). 1.8 pasa a más adelante |
+| Release 2 | Diseño previo publicado; esperando decisiones |
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
 | Release 5 | Pendiente |

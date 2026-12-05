@@ -8,12 +8,16 @@
     "@react-native-community/datetimepicker": "9.2.1",
     "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-query": "^5.108.4",
-    "expo": "~58.1.0",
+    "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.16",
     "expo-font": "~58.0.12",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
-    "expo-notifications": "~58.1.10",
-    "expo-router": "~58.0.33",
+    "expo-notifications": "~58.1.11",
+    "expo-router": "~58.0.34",
+    "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
     "expo-updates": "~58.0.23",
     "react": "19.3.0",
@@ -39,7 +43,12 @@
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "db:start": "npx -y supabase@3.5.0 start",
+    "db:stop": "npx -y supabase@3.5.0 stop",
+    "db:reset": "npx -y supabase@3.5.0 db reset",
+    "db:status": "npx -y supabase@3.5.0 status",
+    "db:new": "npx -y supabase@3.5.0 migration new"
   },
   "private": true
 }

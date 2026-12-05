@@ -31,6 +31,24 @@ export interface RecurringTemplateDraft {
   notes?: string | null;
 }
 
+export interface RecurringTemplateUpdate {
+  concept?: string;
+  categoryId?: string;
+  paymentMethodId?: string | null;
+  estimatedAmount?: number;
+  useLastAmount?: boolean;
+  dueDay?: number | null;
+  notes?: string | null;
+}
+
+export type TemplateState = 'active' | 'paused' | 'ended';
+
+/** Activa, pausada (deja de pre-cargarse, se puede reactivar) o dada de baja. */
+export function templateState(t: Pick<RecurringTemplate, 'isActive' | 'endPeriod'>): TemplateState {
+  if (t.endPeriod) return 'ended';
+  return t.isActive ? 'active' : 'paused';
+}
+
 export function isTemplateActiveIn(template: RecurringTemplate, period: Period): boolean {
   return (
     template.isActive &&
