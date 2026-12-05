@@ -97,6 +97,8 @@ Objetivo: dejar de tipear montos de tarjetas y servicios. Depende de Release 1
 - 2.4 — Hora de la pre-carga (propuesta: día 1 a las 6:00 de Argentina).
 - 2.5 — Cuántos meses y cuántos gastos por mes (propuesta: 18 meses, ~40 gastos por mes, con inflación simulada). Sólo en la base local.
 
+Diseño previo (5/12/2026): https://claude.ai/artifact/SMNmqNsqXr5WUZ4YduAAh9 — decisiones D1 a D11.
+
 Entrega: **EAS Update** (los módulos nativos ya van en el APK de Release 1). 2.4 se despliega en Supabase al pasar a `main`.
 
 ---
