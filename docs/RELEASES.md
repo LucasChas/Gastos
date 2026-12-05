@@ -159,7 +159,7 @@ Entrega: APK nuevo (almacenamiento local).
 | Release | Estado |
 |---------|--------|
 | MVP | Entregado |
-| Release 1 | En entrega: merge a `main` y **APK nuevo** (cambió lo nativo). 1.8 pasa a más adelante |
+| Release 1 | En producción (5/12/2026, actualización publicada). Falta instalar el APK nuevo en los celulares. 1.8 pasa a más adelante |
 | Release 2 | Diseño previo publicado; esperando decisiones |
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
