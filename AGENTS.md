@@ -69,6 +69,12 @@ entrega va por EAS Update o necesita APK nuevo. Actualizá la tabla "Estado".
   scripts `db:*`). Los mails locales se ven en Mailpit: http://127.0.0.1:44324.
 - Cambios de esquema: `npm run db:new <nombre>` crea la migración; probala con
   `npm run db:reset` (rehace la base local con todas las migraciones).
+- **Los datos de producción no se borran nunca.** Prohibido `db reset`, `--linked`
+  con comandos destructivos, `drop`/`truncate` de tablas con datos o cualquier
+  migración que pierda información. Las migraciones son **aditivas** (tablas,
+  columnas con default, índices, funciones); un renombre o cambio de tipo se
+  hace en pasos compatibles. `npm run db:*` sólo toca la base local.
+- Datos de prueba sólo en la base local (`supabase/seed.sql`), nunca en producción.
 - A producción (proyecto `wmttpotrcefuuobvucje`) las migraciones se aplican
   **recién al pasar a `main`**, y siempre antes de publicar el código que las
   usa. El historial de producción usa las mismas versiones que los archivos de

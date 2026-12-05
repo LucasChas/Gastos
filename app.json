@@ -44,7 +44,16 @@
             "backgroundColor": "#0B0D14"
           }
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cuentas Claras usa tus fotos para adjuntar facturas y comprobantes a los gastos.",
+          "cameraPermission": "Cuentas Claras usa la cámara para sacarle foto a facturas y comprobantes.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-document-picker"
     ],
     "scheme": "gastoshogar",
     "experiments": {
