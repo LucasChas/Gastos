@@ -132,9 +132,9 @@ src/
 ├── di/container.ts
 └── presentation/                # screens/, components/ (charts/), hooks/, providers/, theme/
 supabase/
-├── migrations/20261201000000_init_schema.sql
-├── seed.sql
-└── functions/prepare-monthly-recurring/
+├── migrations/                 # esquema; sólo cambios aditivos
+├── seed.sql                    # datos ficticios, sólo base local
+└── templates/                  # mails de confirmación y recuperación
 ```
 
 ## Patrón Adapter: cómo fluye un gasto
@@ -189,16 +189,11 @@ extractor simulado.
 RPCs: `create_household`, `join_household`, `generate_recurring_expenses` (idempotente).
 Realtime habilitado en `expenses` y `recurring_templates`.
 
-### Pre-carga mensual automática (opcional)
+### Pre-carga mensual automática
 
-La app pre-carga los fijos al abrir el mes en curso. Para hacerlo también desde el servidor el día 1:
-
-```bash
-npx supabase functions deploy prepare-monthly-recurring --no-verify-jwt
-npx supabase secrets set CRON_SECRET=<valor-aleatorio>
-```
-
-y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-secret`.
+La app pre-carga los fijos al abrir el mes en curso. Además, la base lo hace sola el **día 1 a las 6:00**
+(hora de Argentina) con `pg_cron` (migración `20261205000000_monthly_preload_cron.sql`, tarea
+`cuentas-claras-precarga-mensual`). Las dos vías son idempotentes: no duplican gastos.
 
 ## Funcionalidades del MVP
 
