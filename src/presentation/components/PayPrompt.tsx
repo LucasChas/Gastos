@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { suggestPaymentMethodId } from '../../application/use-cases/ManageExpense';
 import type { Expense } from '../../domain/entities/Expense';
@@ -72,8 +72,9 @@ export function usePayPrompt(currency: string) {
 
   const element = (
     <Modal visible={expense !== null} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={s.backdrop} onPress={close} accessibilityLabel="Cerrar">
-        <Pressable style={[s.sheet, { paddingBottom: insets.bottom + spacing.lg }]} onPress={() => undefined}>
+      <View style={s.backdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Cerrar" />
+        <View style={[s.sheet, { paddingBottom: insets.bottom + spacing.lg }]}>
           <View style={s.handle} />
           <View>
             <Text style={s.title}>¿Con qué pagaste?</Text>
@@ -96,8 +97,8 @@ export function usePayPrompt(currency: string) {
             <Button label="Marcar pagado" icon="check" onPress={confirm} loading={markPaid.isPending} />
             <Button label="Cancelar" variant="ghost" onPress={close} />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 

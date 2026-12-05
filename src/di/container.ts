@@ -22,11 +22,13 @@ import { GetUpcomingDues } from '../application/use-cases/GetUpcomingDues';
 import { ManageCatalog } from '../application/use-cases/ManageCatalog';
 import { SearchExpenses } from '../application/use-cases/SearchExpenses';
 import { ManageExpense } from '../application/use-cases/ManageExpense';
+import { ManageAttachments } from '../application/use-cases/ManageAttachments';
 import type { ReminderScheduler } from '../application/ports/ReminderScheduler';
 import { ExpoReminderScheduler } from '../infrastructure/notifications/ExpoReminderScheduler';
 import { PrepareRecurringExpenses } from '../application/use-cases/PrepareRecurringExpenses';
 import { RegisterManualExpense } from '../application/use-cases/RegisterManualExpense';
 import type {
+  AttachmentRepository,
   CategoryRepository,
   ExpenseChangeFeed,
   ExpenseRepository,
@@ -35,6 +37,7 @@ import type {
   RecurringTemplateRepository,
 } from '../domain/repositories';
 import {
+  InMemoryAttachmentRepository,
   InMemoryCategoryRepository,
   InMemoryExpenseRepository,
   InMemoryHouseholdRepository,
@@ -48,6 +51,8 @@ import {
   buildDemoExpenses,
   buildDemoTemplates,
 } from '../infrastructure/memory/demoData';
+import { readFileBytes } from '../infrastructure/files/readFileBytes';
+import { SupabaseAttachmentRepository } from '../infrastructure/supabase/SupabaseAttachmentRepository';
 import { SupabaseAuthService } from '../infrastructure/supabase/SupabaseAuthService';
 import {
   SupabaseCategoryRepository,
@@ -65,6 +70,7 @@ export interface Repositories {
   paymentMethods: PaymentMethodRepository;
   templates: RecurringTemplateRepository;
   households: HouseholdRepository;
+  attachments: AttachmentRepository;
   changeFeed: ExpenseChangeFeed;
   auth: AuthService;
 }
@@ -83,6 +89,7 @@ export interface Container {
     getUpcomingDues: GetUpcomingDues;
     searchExpenses: SearchExpenses;
     manageCatalog: ManageCatalog;
+    manageAttachments: ManageAttachments;
   };
   reminders: ReminderScheduler;
 }
@@ -95,6 +102,7 @@ function supabaseRepositories(): Repositories {
     paymentMethods: new SupabasePaymentMethodRepository(db),
     templates: new SupabaseRecurringTemplateRepository(db),
     households: new SupabaseHouseholdRepository(db),
+    attachments: new SupabaseAttachmentRepository(db),
     changeFeed: new SupabaseExpenseChangeFeed(db),
     auth: new SupabaseAuthService(db),
   };
@@ -109,6 +117,7 @@ function demoRepositories(): Repositories {
     paymentMethods: new InMemoryPaymentMethodRepository([...DEMO_PAYMENT_METHODS]),
     templates: new InMemoryRecurringTemplateRepository(buildDemoTemplates()),
     households: new InMemoryHouseholdRepository([DEMO_HOUSEHOLD]),
+    attachments: new InMemoryAttachmentRepository(),
     changeFeed: expenses,
     auth: {
       getUser: async () => demoUser,
@@ -158,6 +167,7 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
       getUpcomingDues: new GetUpcomingDues(repositories.expenses, repositories.categories),
       searchExpenses: new SearchExpenses(repositories.expenses, repositories.categories, repositories.paymentMethods),
       manageCatalog: new ManageCatalog(repositories.categories, repositories.paymentMethods, repositories.templates),
+      manageAttachments: new ManageAttachments(repositories.attachments, readFileBytes),
     },
   };
 }

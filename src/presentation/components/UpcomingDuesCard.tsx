@@ -15,6 +15,7 @@ const VISIBLE = 4;
 const useStyles = makeStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   divider: { height: 1, backgroundColor: c.border, marginLeft: 52 },
+  open: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   body: { flex: 1, minWidth: 0, gap: 4 },
   concept: { fontSize: 15, fontWeight: '600', color: c.textPrimary },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
@@ -71,24 +72,26 @@ export function UpcomingDuesCard({ currency }: { currency: string }) {
         return (
           <View key={d.expense.id}>
             {i > 0 ? <View style={s.divider} /> : null}
-            <Pressable
-              style={({ pressed }) => [s.row, { opacity: pressed ? 0.7 : 1 }]}
-              onPress={() => router.push(`/expense/${d.expense.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`${d.expense.concept}, ${formatMoney(d.expense.amount, currency)}, ${dueLabel(d.expense.dueDate!, today)}`}
-            >
-              <CategoryBadge category={d.category} size={40} />
-              <View style={s.body}>
-                <Text style={s.concept} numberOfLines={1}>
-                  {d.expense.concept}
-                </Text>
-                <View style={[s.pill, { backgroundColor: t.bg }]}>
-                  <Icon name={t.icon} size={11} color={t.fg} />
-                  <Text style={[s.pillText, { color: t.fg }]}>
-                    {dueLabel(d.expense.dueDate!, today)} · {formatShortDate(d.expense.dueDate!)}
+            <View style={s.row}>
+              <Pressable
+                style={({ pressed }) => [s.open, { opacity: pressed ? 0.7 : 1 }]}
+                onPress={() => router.push(`/expense/${d.expense.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={`${d.expense.concept}, ${formatMoney(d.expense.amount, currency)}, ${dueLabel(d.expense.dueDate!, today)}`}
+              >
+                <CategoryBadge category={d.category} size={40} />
+                <View style={s.body}>
+                  <Text style={s.concept} numberOfLines={1}>
+                    {d.expense.concept}
                   </Text>
+                  <View style={[s.pill, { backgroundColor: t.bg }]}>
+                    <Icon name={t.icon} size={11} color={t.fg} />
+                    <Text style={[s.pillText, { color: t.fg }]}>
+                      {dueLabel(d.expense.dueDate!, today)} · {formatShortDate(d.expense.dueDate!)}
+                    </Text>
+                  </View>
                 </View>
-              </View>
+              </Pressable>
               <View style={s.right}>
                 <Text style={s.amount}>
                   {d.expense.isEstimated ? '≈ ' : ''}
@@ -105,7 +108,7 @@ export function UpcomingDuesCard({ currency }: { currency: string }) {
                   <Text style={s.payText}>Pagar</Text>
                 </Pressable>
               </View>
-            </Pressable>
+            </View>
           </View>
         );
       })}
