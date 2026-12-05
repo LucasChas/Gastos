@@ -3,10 +3,10 @@
  * la infraestructura las implementa — Supabase, memoria, SQLite offline, etc.).
  */
 import type { Category } from '../entities/Category';
-import type { Expense, ExpenseDraft, ExpenseUpdate } from '../entities/Expense';
-import type { Household } from '../entities/Household';
+import type { Expense, ExpenseDraft, ExpenseSearchFilters, ExpenseUpdate } from '../entities/Expense';
+import type { Household, HouseholdMember } from '../entities/Household';
 import type { PaymentMethod } from '../entities/PaymentMethod';
-import type { RecurringTemplate, RecurringTemplateDraft } from '../entities/RecurringTemplate';
+import type { RecurringTemplate, RecurringTemplateDraft, RecurringTemplateUpdate } from '../entities/RecurringTemplate';
 import type { Period } from '../value-objects/Period';
 
 /** Draft con categoría y período ya resueltos por el dominio. */
@@ -34,6 +34,14 @@ export interface ExpenseRepository {
   softDelete(id: string): Promise<void>;
   /** Gastos pendientes con vencimiento entre dos fechas 'YYYY-MM-DD' (ambas inclusive), de cualquier mes. */
   findPendingWithDueDate(householdId: string, fromISO: string, toISO: string): Promise<Expense[]>;
+  /**
+   * Búsqueda por filtros estructurados (mes, categorías, medios de pago, estado).
+   * El texto libre lo aplica el caso de uso (sin acentos), no el repositorio.
+   */
+  search(householdId: string, filters: Omit<ExpenseSearchFilters, 'text'>, limit: number): Promise<Expense[]>;
+  /** Gastos eliminados, del más reciente al más antiguo. */
+  findDeleted(householdId: string, limit: number): Promise<Expense[]>;
+  restore(id: string): Promise<Expense>;
 }
 
 export interface CategoryDraft {
@@ -46,26 +54,49 @@ export interface CategoryDraft {
   kind?: 'fixed' | 'variable';
 }
 
-export interface CategoryRepository {
-  findAll(householdId: string): Promise<Category[]>;
-  create(draft: CategoryDraft): Promise<Category>;
+export interface CategoryUpdate {
+  name?: string;
+  icon?: string;
+  color?: string;
 }
 
+export interface CategoryRepository {
+  /** Por defecto sólo las vigentes; `includeArchived` para la pantalla de administración. */
+  findAll(householdId: string, options?: { includeArchived?: boolean }): Promise<Category[]>;
+  create(draft: CategoryDraft): Promise<Category>;
+  update(id: string, changes: CategoryUpdate): Promise<Category>;
+  setArchived(id: string, archived: boolean): Promise<Category>;
+}
+
+export type PaymentMethodUpdate = Partial<Pick<PaymentMethod, 'name' | 'type' | 'dueDay' | 'closingDay' | 'issuer' | 'lastFour'>>;
+
 export interface PaymentMethodRepository {
-  findAll(householdId: string): Promise<PaymentMethod[]>;
+  /** Por defecto sólo los activos; `includeInactive` incluye los archivados. */
+  findAll(householdId: string, options?: { includeInactive?: boolean }): Promise<PaymentMethod[]>;
   create(method: Omit<PaymentMethod, 'id' | 'isActive'>): Promise<PaymentMethod>;
+  update(id: string, changes: PaymentMethodUpdate): Promise<PaymentMethod>;
+  setActive(id: string, active: boolean): Promise<PaymentMethod>;
 }
 
 export interface RecurringTemplateRepository {
   findActive(householdId: string): Promise<RecurringTemplate[]>;
+  /** Todas: activas, pausadas y dadas de baja. */
+  findAll(householdId: string): Promise<RecurringTemplate[]>;
   create(draft: RecurringTemplateDraft): Promise<RecurringTemplate>;
   findByConcept(householdId: string, concept: string): Promise<RecurringTemplate | null>;
+  update(id: string, changes: RecurringTemplateUpdate): Promise<RecurringTemplate>;
+  setActive(id: string, active: boolean): Promise<RecurringTemplate>;
+  /** Da de baja: no se vuelve a pre-cargar después de `lastPeriod`. */
+  end(id: string, lastPeriod: Period): Promise<RecurringTemplate>;
 }
 
 export interface HouseholdRepository {
   findForCurrentUser(): Promise<Household[]>;
   create(name: string, currency?: string): Promise<Household>;
   joinWithInviteCode(code: string): Promise<Household>;
+  members(householdId: string): Promise<HouseholdMember[]>;
+  setMyDisplayName(householdId: string, name: string): Promise<void>;
+  regenerateInviteCode(householdId: string): Promise<string>;
 }
 
 /** Notificación de cambios remotos (Supabase Realtime) para refrescar la UI. */

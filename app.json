@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Gastos del Hogar",
+    "name": "Cuentas Claras",
     "slug": "gastos-hogar",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#4F46E5",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,11 +32,48 @@
         {
           "color": "#4F46E5"
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F6FA",
+          "dark": {
+            "backgroundColor": "#0B0D14"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cuentas Claras usa tus fotos para adjuntar facturas y comprobantes a los gastos.",
+          "cameraPermission": "Cuentas Claras usa la cámara para sacarle foto a facturas y comprobantes.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-document-picker"
     ],
     "scheme": "gastoshogar",
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d4f205af-d39f-4193-bb8f-d890184d3940"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d4f205af-d39f-4193-bb8f-d890184d3940"
     }
   }
 }

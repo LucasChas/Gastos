@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Category } from '../../domain/entities/Category';
 import type { Expense, ExpenseStatus } from '../../domain/entities/Expense';
@@ -12,9 +12,12 @@ import { nextDueDateForDay } from '../../domain/services/DueReminders';
 import { useReminders } from '../providers/RemindersProvider';
 import { DateField } from '../components/DateField';
 import { categoryIconName, Icon, PAYMENT_METHOD_ICONS } from '../components/Icon';
+import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
 import { Button, Card, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
 import { todayISO } from '../format';
 import { useCatalog, useExpense, useExpenseMutations } from '../hooks/useExpenses';
+import { useMembers } from '../hooks/useManagement';
+import { memberLabel } from '../../domain/entities/Household';
 import { useSelectedPeriod } from '../providers/AppProviders';
 import { makeStyles, spacing, useTheme } from '../theme/theme';
 
@@ -169,6 +172,7 @@ function ExpenseForm({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { register, update, remove } = useExpenseMutations();
+  const members = useMembers();
   const isEdit = Boolean(expenseId);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -263,7 +267,7 @@ function ExpenseForm({
       close();
     };
     if (Platform.OS === 'web') return void doDelete();
-    Alert.alert('Eliminar gasto', '¿Seguro que querés eliminar este gasto?', [
+    Alert.alert('Eliminar gasto', 'Va a quedar en Ajustes › Hogar › Gastos eliminados, donde cualquiera del hogar lo puede restaurar.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Eliminar', style: 'destructive', onPress: () => void doDelete() },
     ]);
@@ -273,14 +277,16 @@ function ExpenseForm({
   const saving = register.isPending || update.isPending;
 
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={s.screen}>
       <Stack.Screen options={{ title: isEdit ? 'Editar gasto' : 'Nuevo gasto' }} />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        {existing && existing.sourceType !== 'manual' ? (
+      <KeyboardAwareScrollView contentContainerStyle={s.content}>
+        {existing ? (
           <View style={s.sourceNote}>
             <Icon name="info" size={16} color={colors.accent} />
             <Text style={s.sourceNoteText}>
-              {SOURCE_LABEL[existing.sourceType]}
+              {existing.sourceType === 'recurring' || !existing.createdBy
+                ? SOURCE_LABEL[existing.sourceType]
+                : `Cargado por ${memberLabel(existing.createdBy, members.data ?? [])}`}
               {existing.isEstimated ? ' · monto estimado, confirmalo con la factura' : ''}
             </Text>
           </View>
@@ -455,12 +461,12 @@ function ExpenseForm({
             />
           </Field>
         </Card>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <View style={[s.footer, { paddingBottom: insets.bottom + spacing.md }]}>
         <Button label={isEdit ? 'Guardar cambios' : 'Guardar gasto'} icon="check" onPress={save} loading={saving} />
         {isEdit ? <Button label="Eliminar gasto" icon="trash-2" variant="danger" onPress={confirmDelete} loading={remove.isPending} /> : null}
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

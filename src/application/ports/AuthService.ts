@@ -6,6 +6,7 @@ export interface AuthUser {
 /** Motivos de error de autenticación, independientes del proveedor. */
 export type AuthFailureCode =
   | 'invalid_credentials'
+  | 'wrong_current_password'
   | 'email_not_confirmed'
   | 'user_already_exists'
   | 'weak_password'
@@ -14,6 +15,8 @@ export type AuthFailureCode =
   | 'rate_limited'
   | 'invalid_email'
   | 'network'
+  | 'email_send_failed'
+  | 'server_error'
   | 'unknown';
 
 /** Error de autenticación con mensaje listo para mostrar al usuario. */
@@ -44,6 +47,13 @@ export interface AuthService {
   requestPasswordReset(email: string): Promise<void>;
   /** Cambia la contraseña del usuario con sesión iniciada. */
   updatePassword(newPassword: string): Promise<void>;
+  /** Cambio desde Ajustes: verifica la contraseña actual antes de cambiarla. */
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  /**
+   * Borra la cuenta. El hogar queda para los demás miembros; si era el único,
+   * se borra con todos sus datos. No se puede deshacer.
+   */
+  deleteAccount(): Promise<void>;
   signOut(): Promise<void>;
 }
 
