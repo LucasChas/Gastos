@@ -49,10 +49,14 @@ npm run db:start
 Copiá `.env.example` a `.env.local` y poné la *Publishable key* que imprime ese comando. Después `npm start`
 como siempre; en Expo Go la app usa sola la IP de tu PC. Otros comandos:
 
-- `npm run db:reset`: rehace la base local con todas las migraciones (borra los datos locales).
+- `npm run db:reset`: rehace la base local con todas las migraciones y vuelve a cargar los datos ficticios.
 - `npm run db:new <nombre>`: crea una migración nueva en `supabase/migrations`.
 - `npm run db:stop`: apaga la base local.
 - Studio (tablas y datos): http://127.0.0.1:44323 · Mails de prueba: http://127.0.0.1:44324
+
+**Datos ficticios** (`supabase/seed.sql`, sólo local): hogar "Casa de prueba" con 18 meses de gastos
+(~40 por mes, inflación simulada, fijos, consumos con Naranja, pendientes y eliminados). Cuentas:
+`vos@cuentasclaras.test` y `mama@cuentasclaras.test`, contraseña `Prueba1234`.
 
 Usa los puertos 44320–44329 (no los 543xx de otros proyectos Supabase). En Windows, si `db:start` falla con
 *"An attempt was made to access a socket in a way forbidden"*, el puerto cae en un rango reservado por
