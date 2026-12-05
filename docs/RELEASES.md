@@ -85,7 +85,7 @@ Objetivo: dejar de tipear montos de tarjetas y servicios. Depende de Release 1
 |---|------|------|------|
 | 2.1 | Adjuntar foto o PDF de la factura a un gasto (Supabase Storage) | P1 | M |
 | 2.2 | Pantalla "Importar" y parser del resumen de **Tarjeta Naranja** | P2 | L |
-| 2.3 | Parser de la factura de **luz** | P2 | M |
+| 2.3 | Lectores de facturas: luz **EPEC**, **Personal**, **Starlink** y agua | P2 | M |
 | 2.4 | Pre-carga de gastos fijos desde el servidor el día 1 (Edge Function + cron) | P2 | S |
 | 2.5 | Datos ficticios de varios meses en la base **local** para probar buscadores, estadísticas y rendimiento | P3 | S |
 
@@ -98,6 +98,10 @@ Objetivo: dejar de tipear montos de tarjetas y servicios. Depende de Release 1
 - 2.5 — Cuántos meses y cuántos gastos por mes (propuesta: 18 meses, ~40 gastos por mes, con inflación simulada). Sólo en la base local.
 
 Diseño previo (5/12/2026): https://claude.ai/artifact/SMNmqNsqXr5WUZ4YduAAh9 — decisiones D1 a D11.
+
+**Decisiones tomadas (5/12/2026):** D1 A (todo el hogar ve los comprobantes), D2 A (10 MB, fotos achicadas), D3 A (el comprobante sigue al gasto eliminado/restaurado), D4 B (cada consumo del resumen Naranja, con "marcar resumen pagado"), D5 A (sólo la cuota del mes), D6 A (repetidos detectados y destildados), D7–D11 recomendadas (total + 1.er vencimiento + período; completa el gasto fijo pre-cargado; día 1 a las 6:00; 18 meses ficticios; dos usuarios de prueba).
+
+**Proveedores:** Naranja, luz **EPEC**, **Personal** (telefonía), **Starlink** (monto variable) y agua (llega por mail) se importan desde su PDF. Colegios: carga manual. Todo se paga por transferencia, pero el medio de pago se elige **al marcar pagado**. Los PDF llegan por el chat y nunca entran al repositorio.
 
 Entrega: **EAS Update** (los módulos nativos ya van en el APK de Release 1). 2.4 se despliega en Supabase al pasar a `main`.
 
@@ -160,7 +164,7 @@ Entrega: APK nuevo (almacenamiento local).
 |---------|--------|
 | MVP | Entregado |
 | Release 1 | En producción (5/12/2026, actualización publicada). Falta instalar el APK nuevo en los celulares. 1.8 pasa a más adelante |
-| Release 2 | Diseño previo publicado; esperando decisiones |
+| Release 2 | En desarrollo (`release-2`): 2.1, 2.4, 2.5 y medio de pago al pagar; lectores cuando lleguen los PDF |
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
 | Release 5 | Pendiente |

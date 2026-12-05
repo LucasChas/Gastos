@@ -4,7 +4,8 @@ import { Pressable, Text, View } from 'react-native';
 import type { UpcomingDue } from '../../application/use-cases/GetUpcomingDues';
 import { dueLabel } from '../../domain/services/DueReminders';
 import { formatMoney, formatShortDate } from '../format';
-import { useExpenseMutations, useUpcomingDues } from '../hooks/useExpenses';
+import { useUpcomingDues } from '../hooks/useExpenses';
+import { usePayPrompt } from './PayPrompt';
 import { makeStyles, radius, spacing, useTheme } from '../theme/theme';
 import { CategoryBadge, Icon } from './Icon';
 import { Card, SectionHeader } from './ui';
@@ -37,7 +38,7 @@ export function UpcomingDuesCard({ currency }: { currency: string }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { data } = useUpcomingDues();
-  const { setStatus } = useExpenseMutations();
+  const pay = usePayPrompt(currency);
   const [expanded, setExpanded] = useState(false);
 
   const relevant = (data ?? []).filter((d) => d.days <= 30);
@@ -94,7 +95,7 @@ export function UpcomingDuesCard({ currency }: { currency: string }) {
                   {formatMoney(d.expense.amount, currency)}
                 </Text>
                 <Pressable
-                  onPress={() => setStatus.mutate({ id: d.expense.id, status: 'paid' })}
+                  onPress={() => pay.ask(d.expense)}
                   style={({ pressed }) => [s.pay, { opacity: pressed ? 0.7 : 1 }]}
                   accessibilityRole="button"
                   accessibilityLabel={`Marcar ${d.expense.concept} como pagado`}
@@ -113,6 +114,7 @@ export function UpcomingDuesCard({ currency }: { currency: string }) {
           <Text style={s.moreText}>{expanded ? 'Ver menos' : `Ver los ${relevant.length}`}</Text>
         </Pressable>
       ) : null}
+      {pay.element}
     </Card>
   );
 }

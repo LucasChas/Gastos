@@ -6,6 +6,7 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { CategoryBadge, Icon } from '../components/Icon';
 import { MonthSelector } from '../components/MonthSelector';
 import { MonthSummaryCard } from '../components/MonthSummaryCard';
+import { usePayPrompt } from '../components/PayPrompt';
 import { UpcomingDuesCard } from '../components/UpcomingDuesCard';
 import {
   Button,
@@ -69,11 +70,11 @@ export function DashboardScreen() {
   useAutoPrepareRecurring(period);
   const { data, isLoading, isRefetching, refetch, error } = useMonthlyDashboard(period);
   const { mode: dataMode } = useContainer();
-  const { setStatus, prepareRecurring } = useExpenseMutations();
+  const { prepareRecurring } = useExpenseMutations();
+  const pay = usePayPrompt(household.currency);
 
   const openExpense = (item: DashboardExpenseItem) => router.push(`/expense/${item.expense.id}`);
-  const toggleStatus = (item: DashboardExpenseItem) =>
-    setStatus.mutate({ id: item.expense.id, status: item.expense.status === 'paid' ? 'pending' : 'paid' });
+  const toggleStatus = (item: DashboardExpenseItem) => pay.toggle(item.expense);
 
   const renderRow = (item: DashboardExpenseItem, index: number) => (
     <View key={item.expense.id}>
@@ -179,6 +180,7 @@ export function DashboardScreen() {
       >
         <Icon name="plus" size={28} color={colors.textOnAccent} />
       </Pressable>
+      {pay.element}
     </View>
   );
 }

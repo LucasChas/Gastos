@@ -93,6 +93,11 @@ export function useExpenseMutations() {
         useCases.manageExpense.setStatus(id, status),
       onSuccess: invalidate,
     }),
+    markPaid: useMutation({
+      mutationFn: ({ id, paymentMethodId }: { id: string; paymentMethodId?: string | null }) =>
+        useCases.manageExpense.markPaid(id, paymentMethodId),
+      onSuccess: invalidate,
+    }),
     remove: useMutation({
       mutationFn: (id: string) => useCases.manageExpense.delete(id),
       onSuccess: invalidate,
