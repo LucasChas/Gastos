@@ -101,6 +101,7 @@ export function DashboardScreen() {
             right={
               <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                 <IconButton icon="search" label="Buscar gastos" onPress={() => router.push('/search')} />
+                <IconButton icon="file-text" label="Importar factura o resumen en PDF" onPress={() => router.push('/import')} />
                 <IconButton
                   icon="refresh-cw"
                   label="Pre-cargar gastos fijos del mes"

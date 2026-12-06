@@ -41,6 +41,26 @@ export class ManageExpense {
     return this.expenses.update(id, changes);
   }
 
+  /**
+   * Gastos que vinieron del mismo resumen de tarjeta (misma referencia "pdf:<emisor>:<nro>:").
+   * Vacío si el gasto no es de un resumen importado.
+   */
+  async statementSiblings(expense: Expense): Promise<Expense[]> {
+    const prefix = statementPrefix(expense);
+    if (!prefix) return [];
+    const sameMonth = await this.expenses.findByPeriodRange(expense.householdId, expense.period, expense.period);
+    return sameMonth.filter((e) => !e.deletedAt && e.externalReferenceId?.startsWith(prefix));
+  }
+
+  /** "Marcar resumen pagado": pasa a pagados todos los consumos pendientes del resumen. */
+  async markStatementPaid(expense: Expense, paymentMethodId?: string | null): Promise<Expense[]> {
+    const siblings = await this.statementSiblings(expense);
+    const pending = siblings.length ? siblings.filter((e) => e.status !== 'paid') : [expense];
+    const updated: Expense[] = [];
+    for (const e of pending) updated.push(await this.markPaid(e.id, paymentMethodId));
+    return updated;
+  }
+
   /** Cualquier miembro puede eliminar; la base registra quién y cuándo. */
   delete(id: string): Promise<void> {
     return this.expenses.softDelete(id);
@@ -65,4 +85,11 @@ export function suggestPaymentMethodId(expense: Pick<Expense, 'paymentMethodId'>
   const active = methods.filter((m) => m.isActive);
   if (expense.paymentMethodId && active.some((m) => m.id === expense.paymentMethodId)) return expense.paymentMethodId;
   return active.find((m) => m.type === 'bank_transfer')?.id ?? null;
+}
+
+/** Prefijo común de los consumos de un resumen de tarjeta importado ("pdf:naranja:12345678:"). */
+export function statementPrefix(expense: Pick<Expense, 'sourceType' | 'externalReferenceId'>): string | null {
+  if (expense.sourceType !== 'pdf_parser' || !expense.externalReferenceId) return null;
+  const m = /^(pdf:naranja:[^:]+:)/.exec(expense.externalReferenceId);
+  return m ? m[1] : null;
 }

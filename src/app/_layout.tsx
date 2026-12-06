@@ -53,6 +53,7 @@ function RootNavigator() {
           <Stack.Screen name="expense/new" options={{ presentation: 'modal', title: 'Nuevo gasto' }} />
           <Stack.Screen name="expense/[id]" options={{ presentation: 'modal', title: 'Editar gasto' }} />
           <Stack.Screen name="search" options={{ title: 'Buscar' }} />
+          <Stack.Screen name="import" options={{ title: 'Importar PDF' }} />
           <Stack.Screen name="settings/recurring" options={{ title: 'Gastos fijos' }} />
           <Stack.Screen name="settings/categories" options={{ title: 'Categorías' }} />
           <Stack.Screen name="settings/payment-methods" options={{ title: 'Medios de pago' }} />

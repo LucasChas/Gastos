@@ -35,10 +35,10 @@ export async function pickPhotos(): Promise<LocalFile[]> {
   return result.canceled ? [] : result.assets.map(fromImage);
 }
 
-export async function pickDocuments(): Promise<LocalFile[]> {
+export async function pickDocuments(onlyPdf = false): Promise<LocalFile[]> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: ['application/pdf', 'image/*'],
-    multiple: true,
+    type: onlyPdf ? ['application/pdf'] : ['application/pdf', 'image/*'],
+    multiple: !onlyPdf,
     copyToCacheDirectory: true,
   });
   if (result.canceled) return [];

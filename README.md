@@ -166,10 +166,37 @@ Los adaptadores **no persisten**. Devuelven `ExpenseDraft` (con `categoryId` o u
 `(household_id, source_type, external_reference_id)`: reimportar el mismo resumen **actualiza** en lugar
 de duplicar, y un gasto borrado no se reimporta.
 
+### Importar facturas y resúmenes en PDF
+
+Pantalla **Importar PDF** (ícono de documento en el Resumen, o Ajustes → Importar PDF). La app manda el
+PDF a la Edge Function `pdf-text` (`supabase/functions/pdf-text`, pdf.js vía `unpdf`), que devuelve el
+texto con las columnas alineadas; no guarda nada. El parser del proveedor
+(`src/adapters/ingestion/automated/parsers/`) lo interpreta y el caso de uso `ImportStatement` propone
+qué cargar: lo ya importado o parecido a algo cargado a mano arranca destildado, y si el mes tiene el gasto
+fijo pre-cargado (estimado) se completa ese gasto en vez de crear otro. A las facturas se les adjunta el PDF.
+
+| Proveedor | Qué carga |
+|---|---|
+| Tarjeta Naranja | Cada consumo con la tarjeta y el vencimiento del resumen; sólo la cuota del mes; las cuotas de Plan Z de compras anteriores, destildadas; dólares a la cotización del resumen, como estimados; comisión, IVA y sellos. Avisa si lo leído no suma el total. "Marcar pagado" en un consumo ofrece pasar todo el resumen. |
+| Luz EPEC | Total, 1.er vencimiento, kWh y bimestre (en notas) |
+| Personal | Lo facturado en el mes (sin saldo anterior), vencimiento, nº de factura |
+| Starlink | Cargos totales y fecha límite; pagado si "Total adeudado" es 0 |
+| Agua (municipal) | Total y fecha del 1.er vencimiento; pagada si trae el sello del cajero |
+
+Desplegar la función (al pasar a `main`):
+
+```bash
+npx supabase@3.5.0 functions deploy pdf-text --project-ref wmttpotrcefuuobvucje
+```
+
+En local, `npm run db:start` ya la sirve en `http://127.0.0.1:44321/functions/v1/pdf-text`.
+Las pruebas de los parsers usan textos sintéticos (`src/__tests__/fixtures/statements.ts`): los PDF
+reales nunca se suben al repositorio.
+
 ### Agregar un conector nuevo (ej. resumen PDF de Visa)
 
-1. Escribir el parser: `new CardStatementTotalParser('visa', 'Visa', /visa/i)` (o una clase propia
-   que implemente `StatementParser`).
+1. Escribir el parser: un objeto que implemente `StatementParser` (`canParse` + `parse` → `ParsedStatement`)
+   y sumarlo a `STATEMENT_PARSERS` en `parsers/index.ts`.
 2. Implementar el gateway real (`PdfTextExtractor`, `ScrapingGateway`, `BankApiGateway`), normalmente
    llamando a una Edge Function de Supabase (`supabase.functions.invoke(...)`). Las credenciales viven en
    Supabase Vault, nunca en el dispositivo.
@@ -226,6 +253,6 @@ La app pre-carga los fijos al abrir el mes en curso. Además, la base lo hace so
 
 ## Próximos pasos sugeridos
 
-- Implementar gateways reales (Edge Functions) para PDF y scraping; pantalla de "Importar".
+- Implementar gateways reales (Edge Functions) para scraping y bancos.
 - Edición de plantillas recurrentes y categorías propias desde la app.
 - Cache offline (React Query persist / SQLite) para uso sin conexión.

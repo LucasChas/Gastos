@@ -103,7 +103,9 @@ Diseño previo (5/12/2026): https://claude.ai/artifact/SMNmqNsqXr5WUZ4YduAAh9 �
 
 **Proveedores:** Naranja, luz **EPEC**, **Personal** (telefonía), **Starlink** (monto variable) y agua (llega por mail) se importan desde su PDF. Colegios: carga manual. Todo se paga por transferencia, pero el medio de pago se elige **al marcar pagado**. Los PDF llegan por el chat y nunca entran al repositorio.
 
-Entrega: **EAS Update** (los módulos nativos ya van en el APK de Release 1). 2.4 se despliega en Supabase al pasar a `main`.
+**Detalles de los lectores (6/12/2026):** las cuotas de Plan Z de compras anteriores ("ZETA NOV/26 2/3") quedan destildadas porque esas compras ya entran completas en su resumen. Los consumos en dólares se pasan a pesos con la cotización del resumen y quedan como **estimados** (el monto puede cambiar al pagar). Personal carga lo del mes, no el saldo anterior. Starlink se debita por Mercado Pago, pero el medio se indica al pagar. En los resúmenes de tarjeta no se adjunta el PDF a cada consumo (serían decenas de copias); en las facturas sí.
+
+Entrega: **EAS Update** (los módulos nativos ya van en el APK de Release 1). Al pasar a `main`: migraciones `20261205000000` y `20261205000100` en producción y desplegar la Edge Function `pdf-text`, antes de publicar el código.
 
 ---
 
@@ -164,7 +166,7 @@ Entrega: APK nuevo (almacenamiento local).
 |---------|--------|
 | MVP | Entregado |
 | Release 1 | En producción (5/12/2026, actualización publicada). Falta instalar el APK nuevo en los celulares. 1.8 pasa a más adelante |
-| Release 2 | En desarrollo (`release-2`): 2.1, 2.4, 2.5 y medio de pago al pagar; lectores cuando lleguen los PDF |
+| Release 2 | Lista para probar en `develop` (PR desde `release-2`): 2.1 a 2.5 y medio de pago al pagar |
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
 | Release 5 | Pendiente |
