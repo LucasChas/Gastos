@@ -5,9 +5,9 @@
 import { ManualExpenseAdapter } from '../adapters/ingestion/ManualExpenseAdapter';
 import { RecurringTemplateAdapter } from '../adapters/ingestion/RecurringTemplateAdapter';
 import { ApiBankAdapter } from '../adapters/ingestion/automated/ApiBankAdapter';
-import { PdfParserAdapter } from '../adapters/ingestion/automated/PdfParserAdapter';
+import { PdfParserAdapter, type PdfTextExtractor } from '../adapters/ingestion/automated/PdfParserAdapter';
 import { WebScrapingAdapter } from '../adapters/ingestion/automated/WebScrapingAdapter';
-import { naranjaStatementParser } from '../adapters/ingestion/automated/parsers/CardStatementTotalParser';
+import { STATEMENT_PARSERS } from '../adapters/ingestion/automated/parsers';
 import {
   unavailableBankGateway,
   unavailablePdfExtractor,
@@ -22,11 +22,14 @@ import { GetUpcomingDues } from '../application/use-cases/GetUpcomingDues';
 import { ManageCatalog } from '../application/use-cases/ManageCatalog';
 import { SearchExpenses } from '../application/use-cases/SearchExpenses';
 import { ManageExpense } from '../application/use-cases/ManageExpense';
+import { ManageAttachments } from '../application/use-cases/ManageAttachments';
+import { ImportStatement } from '../application/use-cases/ImportStatement';
 import type { ReminderScheduler } from '../application/ports/ReminderScheduler';
 import { ExpoReminderScheduler } from '../infrastructure/notifications/ExpoReminderScheduler';
 import { PrepareRecurringExpenses } from '../application/use-cases/PrepareRecurringExpenses';
 import { RegisterManualExpense } from '../application/use-cases/RegisterManualExpense';
 import type {
+  AttachmentRepository,
   CategoryRepository,
   ExpenseChangeFeed,
   ExpenseRepository,
@@ -35,6 +38,7 @@ import type {
   RecurringTemplateRepository,
 } from '../domain/repositories';
 import {
+  InMemoryAttachmentRepository,
   InMemoryCategoryRepository,
   InMemoryExpenseRepository,
   InMemoryHouseholdRepository,
@@ -48,7 +52,10 @@ import {
   buildDemoExpenses,
   buildDemoTemplates,
 } from '../infrastructure/memory/demoData';
+import { readFileBytes } from '../infrastructure/files/readFileBytes';
+import { SupabaseAttachmentRepository } from '../infrastructure/supabase/SupabaseAttachmentRepository';
 import { SupabaseAuthService } from '../infrastructure/supabase/SupabaseAuthService';
+import { SupabasePdfTextExtractor } from '../infrastructure/supabase/SupabasePdfTextExtractor';
 import {
   SupabaseCategoryRepository,
   SupabaseExpenseChangeFeed,
@@ -65,8 +72,11 @@ export interface Repositories {
   paymentMethods: PaymentMethodRepository;
   templates: RecurringTemplateRepository;
   households: HouseholdRepository;
+  attachments: AttachmentRepository;
   changeFeed: ExpenseChangeFeed;
   auth: AuthService;
+  /** Lectura de PDF (Edge Function); en modo demo no está disponible. */
+  pdfExtractor: PdfTextExtractor;
 }
 
 export interface Container {
@@ -83,6 +93,8 @@ export interface Container {
     getUpcomingDues: GetUpcomingDues;
     searchExpenses: SearchExpenses;
     manageCatalog: ManageCatalog;
+    manageAttachments: ManageAttachments;
+    importStatement: ImportStatement;
   };
   reminders: ReminderScheduler;
 }
@@ -95,8 +107,10 @@ function supabaseRepositories(): Repositories {
     paymentMethods: new SupabasePaymentMethodRepository(db),
     templates: new SupabaseRecurringTemplateRepository(db),
     households: new SupabaseHouseholdRepository(db),
+    attachments: new SupabaseAttachmentRepository(db),
     changeFeed: new SupabaseExpenseChangeFeed(db),
     auth: new SupabaseAuthService(db),
+    pdfExtractor: new SupabasePdfTextExtractor(db, readFileBytes),
   };
 }
 
@@ -109,7 +123,9 @@ function demoRepositories(): Repositories {
     paymentMethods: new InMemoryPaymentMethodRepository([...DEMO_PAYMENT_METHODS]),
     templates: new InMemoryRecurringTemplateRepository(buildDemoTemplates()),
     households: new InMemoryHouseholdRepository([DEMO_HOUSEHOLD]),
+    attachments: new InMemoryAttachmentRepository(),
     changeFeed: expenses,
+    pdfExtractor: unavailablePdfExtractor,
     auth: {
       getUser: async () => demoUser,
       onChange: () => () => {},
@@ -129,15 +145,17 @@ function demoRepositories(): Repositories {
 }
 
 export function buildContainer(repositories: Repositories, mode: Container['mode']): Container {
+  const pdf = new PdfParserAdapter(repositories.pdfExtractor, STATEMENT_PARSERS);
   const adapters = new AdapterRegistry()
     .register(new ManualExpenseAdapter())
     .register(new RecurringTemplateAdapter(repositories.templates, repositories.expenses))
-    // Conectores futuros: firma lista, gateways por implementar (Edge Functions).
+    // Conectores futuros: firma lista, gateways por implementar (Edge Functions). PDF ya funciona.
     .register(new WebScrapingAdapter(unavailableScrapingGateway))
     .register(new ApiBankAdapter(unavailableBankGateway))
-    .register(new PdfParserAdapter(unavailablePdfExtractor, [naranjaStatementParser]));
+    .register(pdf);
 
   const ingest = new IngestExpenses(adapters, repositories.expenses, repositories.categories);
+  const manageAttachments = new ManageAttachments(repositories.attachments, readFileBytes);
 
   return {
     mode,
@@ -158,6 +176,15 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
       getUpcomingDues: new GetUpcomingDues(repositories.expenses, repositories.categories),
       searchExpenses: new SearchExpenses(repositories.expenses, repositories.categories, repositories.paymentMethods),
       manageCatalog: new ManageCatalog(repositories.categories, repositories.paymentMethods, repositories.templates),
+      manageAttachments,
+      importStatement: new ImportStatement(
+        pdf,
+        ingest,
+        repositories.expenses,
+        repositories.categories,
+        repositories.paymentMethods,
+        manageAttachments,
+      ),
     },
   };
 }

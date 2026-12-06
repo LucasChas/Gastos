@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ManualExpenseAdapter } from '../adapters/ingestion/ManualExpenseAdapter';
 import { RecurringTemplateAdapter } from '../adapters/ingestion/RecurringTemplateAdapter';
 import { PdfParserAdapter } from '../adapters/ingestion/automated/PdfParserAdapter';
-import { naranjaStatementParser } from '../adapters/ingestion/automated/parsers/CardStatementTotalParser';
+import { STATEMENT_PARSERS } from '../adapters/ingestion/automated/parsers';
+import { NARANJA_TEXT } from './fixtures/statements';
 import { parseAmount } from '../domain/value-objects/parseAmount';
 import { AdapterRegistry } from '../application/ingestion/AdapterRegistry';
 import { IngestExpenses } from '../application/use-cases/IngestExpenses';
@@ -25,11 +26,10 @@ function setup() {
   const expenses = new InMemoryExpenseRepository();
   const categories = new InMemoryCategoryRepository(BASE_CATEGORIES);
   const templates = new InMemoryRecurringTemplateRepository();
-  const pdfText = `NARANJA X\nCierre actual: 25/10/2026\nVencimiento actual: 10/11/2026\nTOTAL A PAGAR $ 245.310,55`;
   const registry = new AdapterRegistry()
     .register(new ManualExpenseAdapter())
     .register(new RecurringTemplateAdapter(templates, expenses))
-    .register(new PdfParserAdapter({ extractText: async () => pdfText }, [naranjaStatementParser]));
+    .register(new PdfParserAdapter({ extractText: async () => NARANJA_TEXT }, STATEMENT_PARSERS));
   const ingest = new IngestExpenses(registry, expenses, categories);
   return { expenses, templates, ingest, registry };
 }
@@ -93,22 +93,23 @@ describe('Plantillas recurrentes', () => {
   });
 });
 
-describe('PdfParserAdapter (conector futuro con gateway simulado)', () => {
-  it('extrae el total del resumen y es idempotente por referencia externa', async () => {
+describe('PdfParserAdapter', () => {
+  it('carga cada consumo del resumen (sin las cuotas de Plan Z) y es idempotente', async () => {
     const { ingest } = setup();
     const run = () => ingest.execute('pdf', { fileUri: 'file://resumen.pdf' }, { householdId: H });
     const first = await run();
-    expect(first.created[0]).toMatchObject({
-      amount: 245310.55,
+    expect(first.created).toHaveLength(9);
+    expect(first.created.find((e) => e.concept === 'Impuesto de sellos')).toMatchObject({
+      amount: 5290,
       categoryId: TARJETAS,
       sourceType: 'pdf_parser',
-      dueDate: '2026-11-10',
-      externalReferenceId: 'pdf.auto:statement:2026-10-25',
+      dueDate: '2026-12-10',
+      externalReferenceId: 'pdf:naranja:11112222:impuesto-de-sellos',
     });
-    expect(first.created[0].period.key).toBe('2026-11');
+    expect(first.created.every((e) => e.period.key === '2026-12')).toBe(true);
     const second = await run();
     expect(second.created).toHaveLength(0);
-    expect(second.updated).toHaveLength(1);
+    expect(second.updated).toHaveLength(9);
   });
 });
 

@@ -2,6 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Platform, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { LocalFile } from '../../domain/entities/Attachment';
 import type { Category } from '../../domain/entities/Category';
 import type { Expense, ExpenseStatus } from '../../domain/entities/Expense';
 import { PAYMENT_METHOD_TYPE_LABEL, type PaymentMethod } from '../../domain/entities/PaymentMethod';
@@ -10,11 +11,13 @@ import { Period } from '../../domain/value-objects/Period';
 import { parseAmount } from '../../domain/value-objects/parseAmount';
 import { nextDueDateForDay } from '../../domain/services/DueReminders';
 import { useReminders } from '../providers/RemindersProvider';
+import { AttachmentsCard } from '../components/AttachmentsCard';
 import { DateField } from '../components/DateField';
 import { categoryIconName, Icon, PAYMENT_METHOD_ICONS } from '../components/Icon';
 import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
 import { Button, Card, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
 import { todayISO } from '../format';
+import { useAttachmentMutations } from '../hooks/useAttachments';
 import { useCatalog, useExpense, useExpenseMutations } from '../hooks/useExpenses';
 import { useMembers } from '../hooks/useManagement';
 import { memberLabel } from '../../domain/entities/Household';
@@ -178,6 +181,9 @@ function ExpenseForm({
 
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pendingFiles, setPendingFiles] = useState<LocalFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const { attachAll } = useAttachmentMutations();
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const { categories } = catalog;
@@ -241,7 +247,7 @@ function ExpenseForm({
           },
         });
       } else {
-        await register.mutateAsync({
+        const created = await register.mutateAsync({
           concept: form.concept,
           amount: form.amount,
           expenseDate: form.expenseDate,
@@ -252,6 +258,16 @@ function ExpenseForm({
           notes: form.notes,
           makeRecurring: form.makeRecurring,
         });
+        if (pendingFiles.length) {
+          setUploading(true);
+          const failed = await attachAll(created.id, pendingFiles).finally(() => setUploading(false));
+          if (failed.length) {
+            const msg = `El gasto se guardó, pero no se pudo subir: ${failed.join(', ')}. Abrilo y probá de nuevo.`;
+            if (Platform.OS === 'web') setErrors({ file: msg });
+            else Alert.alert('Comprobantes', msg);
+            if (Platform.OS === 'web') return;
+          }
+        }
       }
       close();
     } catch (e) {
@@ -274,7 +290,7 @@ function ExpenseForm({
   };
 
   const children = childrenOf(form.rootCategoryId);
-  const saving = register.isPending || update.isPending;
+  const saving = register.isPending || update.isPending || uploading;
 
   return (
     <View style={s.screen}>
@@ -429,6 +445,9 @@ function ExpenseForm({
             </Field>
           ) : null}
         </Card>
+
+        <AttachmentsCard expenseId={expenseId} pending={pendingFiles} onPendingChange={setPendingFiles} />
+        {errors.file ? <Text style={{ color: colors.increase, fontSize: 13 }}>{errors.file}</Text> : null}
 
         <Card>
           <Text style={s.cardTitle}>OPCIONES</Text>

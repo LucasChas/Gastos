@@ -2,6 +2,7 @@
  * Puertos de persistencia (Clean Architecture: el dominio define las interfaces,
  * la infraestructura las implementa — Supabase, memoria, SQLite offline, etc.).
  */
+import type { Attachment, LocalFile } from '../entities/Attachment';
 import type { Category } from '../entities/Category';
 import type { Expense, ExpenseDraft, ExpenseSearchFilters, ExpenseUpdate } from '../entities/Expense';
 import type { Household, HouseholdMember } from '../entities/Household';
@@ -102,4 +103,13 @@ export interface HouseholdRepository {
 /** Notificación de cambios remotos (Supabase Realtime) para refrescar la UI. */
 export interface ExpenseChangeFeed {
   subscribe(householdId: string, onChange: () => void): () => void;
+}
+
+export interface AttachmentRepository {
+  listForExpense(expenseId: string): Promise<Attachment[]>;
+  /** Sube el archivo y registra el comprobante. `bytes` ya leídos del celular. */
+  upload(householdId: string, expenseId: string, file: LocalFile, bytes: ArrayBuffer): Promise<Attachment>;
+  remove(attachment: Attachment): Promise<void>;
+  /** Dirección temporal (1 hora) para ver o descargar el archivo. */
+  viewUrl(attachment: Attachment): Promise<string>;
 }

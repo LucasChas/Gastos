@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { RegisterManualExpenseInput } from '../../application/use-cases/RegisterManualExpense';
-import type { ExpenseStatus, ExpenseUpdate } from '../../domain/entities/Expense';
+import type { ImportChoice, ImportPreview } from '../../application/use-cases/ImportStatement';
+import type { LocalFile } from '../../domain/entities/Attachment';
+import type { Expense, ExpenseStatus, ExpenseUpdate } from '../../domain/entities/Expense';
 import type { ComparisonGrouping } from '../../domain/services/ExpenseAnalytics';
 import { Period } from '../../domain/value-objects/Period';
 import { useContainer, useHousehold } from '../providers/AppProviders';
@@ -93,6 +95,16 @@ export function useExpenseMutations() {
         useCases.manageExpense.setStatus(id, status),
       onSuccess: invalidate,
     }),
+    markPaid: useMutation({
+      mutationFn: ({ id, paymentMethodId }: { id: string; paymentMethodId?: string | null }) =>
+        useCases.manageExpense.markPaid(id, paymentMethodId),
+      onSuccess: invalidate,
+    }),
+    markStatementPaid: useMutation({
+      mutationFn: ({ expense, paymentMethodId }: { expense: Expense; paymentMethodId?: string | null }) =>
+        useCases.manageExpense.markStatementPaid(expense, paymentMethodId),
+      onSuccess: invalidate,
+    }),
     remove: useMutation({
       mutationFn: (id: string) => useCases.manageExpense.delete(id),
       onSuccess: invalidate,
@@ -118,4 +130,35 @@ export function useAutoPrepareRecurring(period: Period) {
     done.current.add(period.key);
     mutate(period);
   }, [period, mutate]);
+}
+
+/** Otros consumos del mismo resumen de tarjeta importado (para "marcar resumen pagado"). */
+export function useStatementSiblings(expense: Expense | null) {
+  const { useCases } = useContainer();
+  const household = useHousehold();
+  return useQuery({
+    queryKey: [...keys.all(household.id), 'statement', expense?.id ?? ''],
+    queryFn: () => useCases.manageExpense.statementSiblings(expense!),
+    enabled: expense?.sourceType === 'pdf_parser',
+  });
+}
+
+/** Importar una factura o resumen en PDF: leer (preview) y cargar lo elegido (confirm). */
+export function useImportStatement() {
+  const { useCases } = useContainer();
+  const household = useHousehold();
+  const queryClient = useQueryClient();
+  return {
+    preview: useMutation({
+      mutationFn: (file: LocalFile) => useCases.importStatement.preview(household.id, file),
+    }),
+    confirm: useMutation({
+      mutationFn: ({ preview, choices, file }: { preview: ImportPreview; choices: Record<string, ImportChoice>; file: LocalFile }) =>
+        useCases.importStatement.confirm(household.id, preview, choices, file),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: keys.all(household.id) });
+        void queryClient.invalidateQueries({ queryKey: ['attachments', household.id] });
+      },
+    }),
+  };
 }
