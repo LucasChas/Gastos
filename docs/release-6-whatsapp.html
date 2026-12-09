@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Release 6 WhatsApp</title>
+<meta name="claude:search" content="Diseño previo de una release de una app de gastos del hogar: cargar gastos escribiendo por WhatsApp. Muestra maquetas de la conversación con el bot, el recorrido del mensaje hasta la base de datos, los cambios de esquema, costos, riesgos y las decisiones pendientes con opciones y recomendación. Parecido a un documento de diseño técnico o una propuesta de producto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a release design doc for the owner, decision first
+   IDEA the app's own product spec sheet: indigo brand of Cuentas Claras, a phone chat as the proof
+   PICTURE a phone with the real conversation (register, ask, correct, due date) beside the message route
+   COLOUR indigo #4F46E5 band, white panels, chat green for outgoing bubbles, amber for pending
+   TYPE Inter Tight 700 titles + Inter text
+   LAYOUT indigo band: title+ask left, phone right; route strip; then sections full width, stacking under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1020);--ink:light-dark(#111827,#eef0f8);--mute:light-dark(#5b6473,#a3abbb);--line:light-dark(#e3e5ee,#2a2c45);--panel:light-dark(#f5f6fb,#181a30);--ac:#4F46E5;--acm:light-dark(#eef0ff,#23245a);--band:light-dark(#4F46E5,#24206b);--out:light-dark(#d9fdd3,#144d37);--in:light-dark(#ffffff,#1f2c34);--chat:light-dark(#efe7de,#0b141a);--warn:light-dark(#b45309,#fbbf24);--warnb:light-dark(#fef3e2,#3a2a10);--ok:light-dark(#047857,#34d399);--okb:light-dark(#e3f6ee,#0f3326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px)}
+h2{font-size:clamp(24px,2.8vw,32px);margin-bottom:14px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,56px);align-items:start}
+.lead{font-size:18px;color:#e4e6ff;margin-top:14px}
+.ask{background:#fff;color:#111827;border-radius:14px;padding:18px 20px;margin-top:22px}
+.ask b{color:var(--ac)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-top:22px}
+.figs div{border-top:1px solid #8f8bf0;padding-top:8px}
+.figs strong{display:block;font:700 26px/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.figs span{font-size:14px;color:#d7d9ff}
+.phone{background:#0b0b14;border-radius:36px;padding:12px;box-shadow:0 18px 40px rgba(0,0,0,.35);max-width:380px;margin-left:auto;width:100%}
+.scr{background:var(--chat);border-radius:26px;overflow:hidden;color:var(--ink)}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:light-dark(#f7f7f7,#1f2c34)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.bar small{display:block;color:var(--mute);font-size:13px}
+.msgs{padding:12px 10px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}
+.m{max-width:84%;padding:7px 10px;border-radius:10px;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.m.o{align-self:flex-end;background:var(--out)}
+.m.i{align-self:flex-start;background:var(--in)}
+.m time{float:right;font-size:11px;color:var(--mute);margin:6px 0 0 8px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start;max-width:84%}
+.btns span{background:var(--in);color:light-dark(#027eb5,#53bdeb);font-weight:600;font-size:13px;padding:6px 12px;border-radius:10px;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.day{align-self:center;font-size:12px;color:var(--mute);background:var(--in);padding:2px 10px;border-radius:8px}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.scroll{display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:8px}
+.scroll a:hover,.scroll a:focus-visible{background:var(--acm);outline:none}
+.route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:8px}
+.st{position:relative;padding:14px 14px 14px 0}
+.st::before{content:"";position:absolute;left:0;right:0;top:27px;height:4px;background:var(--ac)}
+.st:last-child::before{right:50%}
+.dot{position:relative;width:30px;height:30px;border-radius:50%;background:var(--bg);border:4px solid var(--ac);margin-bottom:10px}
+.st h3{font-size:16px}
+.st p{font-size:14px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--acm);color:var(--ac);white-space:nowrap}
+.tag.w{background:var(--warnb);color:var(--warn)}
+.tag.g{background:var(--okb);color:var(--ok)}
+.alt{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px}
+.alt .card{background:var(--bg)}
+.card .msgs{background:var(--chat);border-radius:10px;margin-top:10px}
+pre{background:light-dark(#0f1020,#07070f);color:#e6e8ff;border-radius:12px;padding:16px;font-size:13px;line-height:1.5;overflow-x:auto;margin:0}
+code{font-size:.92em;overflow-wrap:anywhere}
+.app{border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.row{display:flex;gap:12px;align-items:flex-start;padding:14px;border-bottom:1px solid var(--line)}
+.ic{width:40px;height:40px;border-radius:12px;background:var(--warnb);color:var(--warn);font-weight:700;flex:none;display:grid;place-items:center}
+.row .amt{margin-left:auto;font-weight:700;white-space:nowrap}
+.q{font-size:13px;color:var(--mute);font-style:italic}
+.dec{display:grid;gap:12px}
+.d{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg)}
+.d header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
+.d header b{font:700 15px "Inter Tight",sans-serif;color:var(--ac)}
+.d ol{margin:0 0 8px;padding-left:20px}
+.d li{margin-bottom:4px}
+.rec{background:var(--acm);border-radius:10px;padding:8px 12px;font-size:15px}
+.note{font-size:14px;color:var(--mute)}
+ul.r{margin:0;padding-left:20px}
+ul.r li{margin-bottom:8px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.phone{margin:0 auto}.route{grid-template-columns:1fr}.st{padding:0 0 14px 44px}.st::before{left:13px;right:auto;top:0;bottom:0;width:4px;height:auto}.st:last-child::before{bottom:50%}.dot{position:absolute;left:0;top:0}.cols,.tri{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band top">
+ <div class="wrap hero">
+  <div>
+   <h1>Release 6: cargar gastos escribiendo por WhatsApp</h1>
+   <p class="lead">Le escribís al número de Cuentas Claras "gasté 6 lucas en comida para el gato" y el gasto aparece en la app, con categoría y fecha. Si falta algo, el bot pregunta; si te equivocaste, lo corregís en el mismo chat.</p>
+   <div class="ask"><b>Qué necesito de vos:</b> responder las decisiones D1 a D10 (al final) y conseguir tres cosas: una cuenta de Meta para desarrolladores, un número de teléfono para el bot y una clave de la API de Anthropic. Sin eso no se programa nada.</div>
+   <div class="figs">
+    <div><strong>8 ítems</strong><span>4 imprescindibles</span></div>
+    <div><strong>3 tablas</strong><span>nuevas, todo aditivo</span></div>
+    <div><strong>≈ USD 3–6</strong><span>por mes con 300 mensajes</span></div>
+    <div><strong>EAS Update</strong><span>sin APK nuevo</span></div>
+   </div>
+  </div>
+  <div class="phone" aria-label="Maqueta de la conversación">
+   <div class="scr">
+    <div class="bar"><div class="av">CC</div><div><b>Cuentas Claras</b><small>cuenta de empresa</small></div></div>
+    <div class="msgs">
+     <span class="day">Hoy</span>
+     <div class="m o">gaste 6 lucas en comida para el gato<time>12:21</time></div>
+     <div class="m i">Listo: <b>$ 6.000</b> · Mascotas › Alimento · hoy, pagado.<time>12:21</time></div>
+     <div class="btns"><span>Deshacer</span><span>Cambiar categoría</span></div>
+     <div class="m o">en realidad eran 4500<time>12:22</time></div>
+     <div class="m i">Corregido: comida para el gato, <b>$ 4.500</b>.<time>12:22</time></div>
+     <div class="m o">compre una torta<time>12:23</time></div>
+     <div class="m i">¿Cuánto te salió la torta?<time>12:23</time></div>
+     <div class="m o">20 mil con la visa<time>12:23</time></div>
+     <div class="m i">Listo: <b>$ 20.000</b> · Alimentación › Panadería · Visa.<time>12:23</time></div>
+     <div class="m o">la luz vino 38.400, vence el 15<time>12:25</time></div>
+     <div class="m i">Cargué Luz <b>$ 38.400</b> como <b>pendiente</b>, vence el lun 15/12. Te aviso desde la app un día antes.<time>12:25</time></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<nav class="nav"><div class="scroll">
+ <a href="#alcance">Alcance</a><a href="#recorrido">Recorrido del mensaje</a><a href="#conversacion">Conversación</a><a href="#app">En la app</a><a href="#datos">Base de datos</a><a href="#costos">Costos</a><a href="#riesgos">Riesgos</a><a href="#decisiones">Decisiones</a><a href="#entrega">Entrega</a>
+</div></nav>
+
+<section class="band" id="alcance"><div class="wrap">
+ <h2>Alcance: el núcleo son 6.1 a 6.4, lo demás es opcional</h2>
+ <p>El intérprete y la conversación no dependen de WhatsApp: si mañana queremos Telegram (como el bot de la imagen de ejemplo) se agrega otro canal sin rehacer nada.</p>
+ <div class="scroll" style="padding:0"><table class="stack">
+  <thead><tr><th>#</th><th>Ítem</th><th class="n">Prio</th><th class="n">Esf.</th></tr></thead>
+  <tbody>
+   <tr><td class="n">6.1</td><td><b>Vincular el WhatsApp con tu cuenta.</b> Ajustes › WhatsApp genera un código de 6 dígitos; lo mandás al bot y queda asociado tu número a tu usuario y tu hogar. Ver número vinculado y desvincular.</td><td class="n">P1</td><td class="n">S</td></tr>
+   <tr><td class="n">6.2</td><td><b>Recibir mensajes:</b> Edge Function <code>chat-webhook</code> en Supabase. Verifica la firma de Meta, ignora números no vinculados, responde enseguida y procesa aparte; un mensaje repetido por Meta no duplica el gasto.</td><td class="n">P1</td><td class="n">M</td></tr>
+   <tr><td class="n">6.3</td><td><b>Entender el gasto con Claude:</b> monto ("6 lucas", "1 palo", "20k", "$15.000,50"), concepto, categoría y subcategoría <i>del hogar</i>, fecha ("ayer", "el lunes"), medio de pago, pagado o pendiente, vencimiento.</td><td class="n">P1</td><td class="n">M</td></tr>
+   <tr><td class="n">6.4</td><td><b>Conversación con contexto:</b> si falta el monto pregunta y espera la respuesta; corrige el último gasto ("en realidad eran 4500", "era con débito"); botones Deshacer y Cambiar categoría; rechaza montos negativos.</td><td class="n">P1</td><td class="n">M</td></tr>
+   <tr><td class="n">6.5</td><td><b>En la app:</b> el gasto muestra el ícono de WhatsApp y el mensaje original debajo; el buscador filtra por origen.</td><td class="n">P2</td><td class="n">S</td></tr>
+   <tr><td class="n">6.6</td><td><b>Preguntas:</b> "¿cuánto gastamos este mes en comida?", "¿qué vence esta semana?".</td><td class="n">P2</td><td class="n">S</td></tr>
+   <tr><td class="n">6.7</td><td><b>Foto del ticket o factura:</b> Claude lee la imagen y propone el gasto; la foto queda adjunta (usa el almacenamiento de Release 2).</td><td class="n">P3</td><td class="n">M</td></tr>
+   <tr><td class="n">6.8</td><td><b>Audios:</b> transcribir notas de voz. Requiere un servicio de transcripción aparte (Claude no escucha audio).</td><td class="n">P3</td><td class="n">M</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section class="band alt" id="recorrido"><div class="wrap">
+ <h2>Recorrido del mensaje: de tu teléfono a la base en unos 3 segundos</h2>
+ <div class="route">
+  <div class="st"><div class="dot"></div><h3>Tu WhatsApp</h3><p>Escribís al número del bot, como a cualquier contacto.</p></div>
+  <div class="st"><div class="dot"></div><h3>WhatsApp Cloud API</h3><p>La API oficial de Meta reenvía el mensaje a nuestro webhook, firmado.</p></div>
+  <div class="st"><div class="dot"></div><h3>Edge Function</h3><p>Busca tu número en <code>chat_links</code>, arma el contexto: categorías del hogar, medios de pago, últimos mensajes y borrador.</p></div>
+  <div class="st"><div class="dot"></div><h3>Claude</h3><p>Devuelve una acción estructurada: crear, corregir, preguntar, deshacer o responder una consulta.</p></div>
+  <div class="st"><div class="dot"></div><h3>Supabase y la app</h3><p>Se graba el gasto con <code>source_type = 'chat'</code>, la app lo muestra y el bot confirma.</p></div>
+ </div>
+ <div class="cols" style="margin-top:24px">
+  <div>
+   <h3>Por qué Claude devuelve una "acción" y no texto libre</h3>
+   <p>Usamos salida estructurada: el modelo sólo puede elegir entre acciones con campos validados. El código, no el modelo, es el que escribe en la base, con las mismas reglas que la app (categoría del hogar, monto ≥ 0, período). Así el bot no puede borrar ni tocar nada fuera del hogar.</p>
+   <p class="note">El "contexto" de la charla son los últimos 10 mensajes de las últimas 24 h, el borrador pendiente si hay uno y el último gasto creado por chat, guardados en la base.</p>
+  </div>
+<pre><code>{ "accion": "crear_gasto",
+  "concepto": "comida para el gato",
+  "monto": 6000,
+  "categoria_id": "…Mascotas/Alimento",
+  "fecha": "2026-12-09",
+  "medio_pago_id": null,
+  "estado": "pagado",
+  "vence": null,
+  "confianza": "alta" }
+
+{ "accion": "corregir_ultimo", "monto": 4500 }
+{ "accion": "preguntar", "falta": "monto",
+  "pregunta": "¿Cuánto te salió la torta?" }</code></pre>
+ </div>
+</div></section>
+
+<section class="band" id="conversacion"><div class="wrap">
+ <h2>Cuándo pregunta el bot y cuándo carga solo</h2>
+ <div class="tri">
+  <div class="card"><h3>Carga directo</h3><p class="note">Hay monto y concepto. La categoría sale de tus categorías; si duda entre dos, carga la más probable y ofrece cambiarla.</p>
+   <div class="msgs"><div class="m o">super 48.300 con la naranja</div><div class="m i">Listo: <b>$ 48.300</b> · Supermercado · Naranja.</div><div class="btns"><span>Deshacer</span><span>Cambiar categoría</span></div></div></div>
+  <div class="card"><h3>Pregunta lo que falta</h3><p class="note">Sin monto no hay gasto. Guarda un borrador y espera la respuesta; si cambiás de tema, lo descarta a las 24 h.</p>
+   <div class="msgs"><div class="m o">pague el abl</div><div class="m i">¿Cuánto pagaste de ABL?</div><div class="m o">12500</div><div class="m i">Listo: <b>$ 12.500</b> · Vivienda › ABL.</div></div></div>
+  <div class="card"><h3>Rechaza lo que no es un gasto</h3><p class="note">Montos negativos, ingresos o charla sin relación: explica qué puede hacer, sin inventar.</p>
+   <div class="msgs"><div class="m o">compre una bici por -300.000</div><div class="m i">El monto no puede ser negativo. Escribilo así: "bici 300.000".</div></div></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="app"><div class="wrap cols">
+ <div>
+  <h2>En la app: una pantalla nueva y una marca en el gasto</h2>
+  <p><b>Ajustes › WhatsApp</b> muestra el estado de la vinculación. Cada miembro vincula su propio número, así el gasto queda "cargado por" quien lo escribió.</p>
+  <div class="app" style="max-width:420px">
+   <div class="row"><div style="flex:1"><b>WhatsApp</b><div class="note">Mandá este código al +54 9 11 5555-0123 (número de ejemplo)</div></div></div>
+   <div class="row" style="justify-content:center"><span style="font:700 34px 'Inter Tight',sans-serif;letter-spacing:.2em;color:var(--ac)">482 917</span></div>
+   <div class="row"><div class="note">Vence en 10 minutos · <span style="color:var(--ac);font-weight:600">Abrir WhatsApp</span></div></div>
+  </div>
+ </div>
+ <div>
+  <h3 style="margin-top:6px">Lista de movimientos</h3>
+  <div class="app">
+   <div class="row"><div class="ic">M</div><div><b>comida para el gato</b> <span class="tag w">Mascotas</span> <span class="tag g">WhatsApp</span><div class="q">"gaste 6 lucas en comida para el gato"</div></div><span class="amt">$ 4.500</span></div>
+   <div class="row"><div class="ic">L</div><div><b>Luz</b> <span class="tag w">pendiente</span> <span class="tag g">WhatsApp</span><div class="q">"la luz vino 38.400, vence el 15"</div></div><span class="amt">$ 38.400</span></div>
+   <div class="row" style="border:0"><div class="ic">S</div><div><b>Supermercado</b> <span class="tag">Manual</span></div><span class="amt">$ 48.300</span></div>
+  </div>
+  <p class="note" style="margin-top:8px">Montos, número y código son de ejemplo. El buscador suma el filtro "Origen: WhatsApp".</p>
+ </div>
+</div></section>
+
+<section class="band" id="datos"><div class="wrap">
+ <h2>Base de datos: tres tablas nuevas y un valor de enum, sin tocar datos existentes</h2>
+ <div class="cols">
+  <div>
+   <ul class="r">
+    <li><code>expense_source_type</code> suma el valor <code>'chat'</code> (<code>alter type … add value</code>, aditivo).</li>
+    <li><b>Idempotencia gratis:</b> el id del mensaje de WhatsApp va en <code>external_reference_id</code>; la restricción única que ya existe impide que un reintento de Meta duplique el gasto.</li>
+    <li>El mensaje original y el canal van en <code>raw_payload</code> (ya existe), para mostrarlo debajo del gasto.</li>
+    <li>RLS: cada usuario ve sólo su vinculación; la Edge Function usa la clave de servicio y siempre filtra por el hogar del número.</li>
+    <li>Migración <code>2026xxxx_release_6_chat.sql</code>, probada con <code>npm run db:reset</code>; a producción recién al pasar a <code>main</code>.</li>
+   </ul>
+  </div>
+<pre><code>chat_links            -- un número por usuario
+  user_id      uuid  unique → auth.users
+  household_id uuid  → households
+  channel      text  'whatsapp'
+  external_id  text  unique   -- +5491155550123
+  draft        jsonb          -- gasto a medio cargar
+  last_expense_id uuid        -- para "corregí el último"
+  linked_at, revoked_at
+
+chat_link_codes       -- código de 6 dígitos, 10 min
+  code, user_id, expires_at, used_at
+
+chat_messages         -- contexto de la charla
+  link_id, direction ('in'|'out'),
+  external_message_id unique, text,
+  expense_id, created_at   -- se borran a los N días</code></pre>
+ </div>
+</div></section>
+
+<section class="band alt" id="costos"><div class="wrap cols">
+ <div>
+  <h2>Costos: unos pocos dólares por mes</h2>
+  <p>Estimado para la familia: 300 mensajes por mes, unos 4.000 tokens de entrada (categorías, medios de pago y contexto) y 200 de salida por mensaje.</p>
+  <p class="note">Precios de lista de Anthropic a diciembre 2026. WhatsApp: las respuestas dentro de las 24 h de tu mensaje no se cobran; sólo cuestan los mensajes que inicia el bot (plantillas), que esta release no usa.</p>
+ </div>
+ <div class="scroll"><table>
+  <thead><tr><th>Concepto</th><th class="n" style="text-align:right">Por mes</th></tr></thead>
+  <tbody>
+   <tr><td>Claude Opus 5.5 (USD 4 / 20 por millón), con caché del prompt fijo</td><td class="n" style="text-align:right">≈ USD 3–6</td></tr>
+   <tr><td>Claude Haiku 5.5 (USD 0,10 / 0,50 por millón)</td><td class="n" style="text-align:right">≈ USD 0,20</td></tr>
+   <tr><td>WhatsApp Cloud API, respuestas a tus mensajes</td><td class="n" style="text-align:right">USD 0</td></tr>
+   <tr><td>Chip prepago para el número del bot</td><td class="n" style="text-align:right">carga mínima</td></tr>
+   <tr><td>Supabase Edge Functions (plan actual)</td><td class="n" style="text-align:right">USD 0</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="riesgos"><div class="wrap">
+ <h2>Riesgos y cómo los cubrimos</h2>
+ <div class="scroll" style="padding:0"><table class="stack">
+  <thead><tr><th>Riesgo</th><th>Mitigación</th></tr></thead>
+  <tbody>
+   <tr><td>Alta en Meta: cuenta de desarrollador, app con WhatsApp, token permanente y aprobación del nombre visible. Es el paso más lento.</td><td>Lo guío paso a paso. Mientras tanto se desarrolla con el número de prueba que da Meta (hasta 5 destinatarios).</td></tr>
+   <tr><td>El número del bot no puede estar usándose en la app común de WhatsApp.</td><td>Chip prepago nuevo dedicado al bot (D2).</td></tr>
+   <tr><td>Políticas de Meta: desde 2026 no admite asistentes de IA de uso general en la API de empresas.</td><td>El bot hace una sola cosa: gastos del hogar. Rechaza charla ajena al tema.</td></tr>
+   <tr><td>Interpreta mal un monto o una categoría.</td><td>Siempre confirma lo que cargó, con Deshacer y Cambiar categoría; corrección por texto; los casos de prueba ("6 lucas", "1 palo", "ayer") van en tests.</td></tr>
+   <tr><td>Alguien manda mensajes falsos al webhook o desde otro número.</td><td>Firma <code>X-Hub-Signature-256</code> verificada; sólo números vinculados con código; el resto no recibe respuesta.</td></tr>
+   <tr><td>Privacidad: el texto pasa por Meta y por Anthropic.</td><td>Sólo se envía el mensaje y las listas de categorías y medios de pago; historial de chat con vencimiento (D8).</td></tr>
+   <tr><td>Probar en <code>develop</code> necesita una URL pública para el webhook.</td><td>Supabase local + túnel (cloudflared) apuntando al número de prueba; nunca al de producción.</td></tr>
+   <tr><td>Meta reintenta si tardamos en responder.</td><td>Respondemos 200 al instante y procesamos en segundo plano; el id del mensaje evita duplicados.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section class="band alt" id="decisiones"><div class="wrap">
+ <h2>Decisiones pendientes: diez, cada una con mi recomendación</h2>
+ <div class="dec" id="dec"></div>
+ <h3 style="margin-top:28px">Información que tenés que conseguir</h3>
+ <ul class="r">
+  <li>Cuenta de Meta para desarrolladores (con tu Facebook) y un portfolio comercial; te paso los pasos.</li>
+  <li>El número del bot (D2) y el nombre que verá la familia en el chat (propuesta: "Cuentas Claras").</li>
+  <li>Clave de API de Anthropic (console.anthropic.com, con tarjeta). La cargás vos como secreto en Supabase; no la pegues en el chat.</li>
+  <li>Diez frases reales de cómo escriben los gastos en casa, para los tests del intérprete.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="entrega"><div class="wrap cols">
+ <div>
+  <h2>Entrega: EAS Update, sin APK nuevo</h2>
+  <p>La app sólo suma una pantalla y el filtro: es JavaScript, llega por EAS Update. Ninguna dependencia nativa nueva.</p>
+  <p>Del lado de Supabase, al pasar a <code>main</code>: primero la migración, después el despliegue de <code>chat-webhook</code> y los secretos (<code>WHATSAPP_TOKEN</code>, <code>WHATSAPP_APP_SECRET</code>, <code>WHATSAPP_VERIFY_TOKEN</code>, <code>WHATSAPP_PHONE_ID</code>, <code>ANTHROPIC_API_KEY</code>), y por último la URL del webhook en Meta.</p>
+ </div>
+ <div>
+  <h3>Orden de trabajo en la rama <code>release-6</code></h3>
+  <ol>
+   <li>Migración y vinculación (6.1).</li>
+   <li>Intérprete con tests de frases reales (6.3).</li>
+   <li>Webhook y conversación con el número de prueba (6.2, 6.4).</li>
+   <li>Marca y filtro en la app (6.5).</li>
+   <li>Opcionales que apruebes (6.6 a 6.8).</li>
+  </ol>
+ </div>
+</div></section>
+
+<script>
+{
+const D=[
+ ["D1","Canal",["WhatsApp Cloud API oficial de Meta: gratis para responder, estable, requiere alta en Meta.","Twilio: alta más simple, pero cobra por cada mensaje además de Meta.","Librerías no oficiales que imitan WhatsApp Web: sin alta, pero Meta puede bloquear el número y necesitan un servidor prendido siempre.","Telegram primero (como la imagen de ejemplo): gratis y listo en minutos; WhatsApp después."],"Opción 1. Si el alta en Meta se demora, arrancamos con Telegram para usarlo ya y sumamos WhatsApp sin rehacer el núcleo."],
+ ["D2","Número del bot",["Chip prepago nuevo, sólo para el bot.","El número de prueba de Meta: sirve para desarrollar, no para uso diario.","Un número que ya usás: deja de funcionar en tu WhatsApp común."],"Opción 1."],
+ ["D3","Cargar directo o confirmar",["Carga directo y confirma con botones Deshacer / Cambiar categoría.","Siempre muestra un resumen y espera un \"sí\".","Directo si está seguro; pregunta si duda de la categoría."],"Opción 1: es lo más rápido y se corrige en un toque. Pregunta sólo si falta el monto."],
+ ["D4","Modelo de Claude",["Claude Opus 5.5: entiende mejor la jerga y los casos raros, ≈ USD 3–6 por mes.","Claude Haiku 5.5: ≈ USD 0,20 por mes, puede errar más con frases ambiguas."],"Opción 1. Con tests de frases reales podemos medir si Haiku alcanza y bajar después."],
+ ["D5","Quién puede usarlo",["Cada miembro del hogar vincula su número.","Sólo vos."],"Opción 1: el gasto queda cargado por quien lo escribió."],
+ ["D6","Lo que no se dice",["Sin fecha: hoy. Sin medio de pago: vacío. Sin \"vence\" o \"tengo que pagar\": pagado.","Preguntar siempre el medio de pago."],"Opción 1. Si decís \"vence el 15\" o \"hay que pagar\", queda pendiente con vencimiento."],
+ ["D7","Categoría nueva",["Si no encaja en ninguna, usa \"Otros\" y avisa.","Puede crear una subcategoría nueva si se lo pedís (\"creá Mascotas › Veterinaria\")."],"Opción 1 en esta release; crear categorías sigue siendo desde la app."],
+ ["D8","Historial del chat",["Guardar los mensajes 30 días.","Guardar todo.","No guardar texto: sólo el gasto (se pierde el contexto entre mensajes)."],"Opción 1. El mensaje original de cada gasto queda igual en el gasto."],
+ ["D9","Extras",["6.6 Preguntas de resumen.","6.7 Foto del ticket.","6.8 Audios (servicio extra de transcripción).","Avisos de vencimiento por WhatsApp (plantillas, con costo por mensaje)."],"Sí a 6.6 y 6.7; no a audios ni avisos por ahora: los avisos siguen en la app."],
+ ["D10","Lugar en el plan",["Después de Release 2 (adelantarla a Release 3, 4 y 5).","Al final, después de Release 5."],"Opción 1: es lo que más uso diario suma y no depende de Release 3 a 5."]
+];
+const e=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById('dec').innerHTML=D.map(([id,t,o,r])=>`<article class="d"><header><b>${e(id)}</b><h3>${e(t)}</h3></header><ol>${o.map(x=>`<li>${e(x)}</li>`).join('')}</ol><div class="rec"><b>Recomendación:</b> ${e(r)}</div></article>`).join('');
+}
+</script>
+</body>
+</html>

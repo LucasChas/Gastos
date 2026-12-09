@@ -154,6 +154,35 @@ Entrega: APK nuevo (almacenamiento local).
 
 ---
 
+## Release 6 — Cargar gastos por WhatsApp
+
+Objetivo: anotar un gasto escribiéndole a un número de WhatsApp ("gasté 6 lucas
+en comida para el gato") y que aparezca en la app con categoría, fecha y, si
+corresponde, vencimiento. El bot pregunta lo que falta y acepta correcciones.
+Núcleo independiente del canal (se podría sumar Telegram sin rehacerlo).
+
+| # | Ítem | Prio | Esf. |
+|---|------|------|------|
+| 6.1 | Vincular el número de WhatsApp de cada miembro con un código de 6 dígitos (Ajustes › WhatsApp) | P1 | S |
+| 6.2 | Edge Function `chat-webhook`: firma de Meta, números vinculados, sin duplicados | P1 | M |
+| 6.3 | Intérprete con Claude (salida estructurada): monto con jerga ("lucas", "palo", "20k"), concepto, categoría del hogar, fecha, medio de pago, pendiente/vencimiento | P1 | M |
+| 6.4 | Conversación con contexto: preguntar lo que falta, corregir el último gasto, Deshacer / Cambiar categoría | P1 | M |
+| 6.5 | En la app: marca "WhatsApp", mensaje original bajo el gasto y filtro por origen | P2 | S |
+| 6.6 | Preguntas de resumen ("¿cuánto gastamos en comida?") | P2 | S |
+| 6.7 | Foto del ticket o factura (lectura con Claude, adjunto de Release 2) | P3 | M |
+| 6.8 | Audios (servicio de transcripción aparte) | P3 | M |
+
+**Decisiones e información que hacen falta** — diseño previo (9/12/2026): https://claude.ai/artifact/EPwCJPY1r9hGryfMykwPjY — decisiones D1 a D10.
+
+- D1 Canal (Cloud API oficial de Meta, Twilio, librería no oficial o Telegram primero) · D2 Número del bot · D3 Cargar directo o confirmar · D4 Modelo de Claude (Opus 5.5 ≈ USD 3–6/mes o Haiku 5.5 ≈ USD 0,20/mes) · D5 Quién lo usa · D6 Valores por defecto · D7 Categoría nueva · D8 Cuánto se guarda el chat · D9 Extras · D10 Lugar en el plan.
+- Hace falta: cuenta de Meta para desarrolladores, un chip para el número del bot, clave de API de Anthropic (se carga como secreto en Supabase) y frases reales para los tests.
+
+Datos: valor `'chat'` en `expense_source_type`; tablas `chat_links`, `chat_link_codes` y `chat_messages`. Todo aditivo.
+
+Entrega: **EAS Update** (sin dependencias nativas). Al pasar a `main`: migración, despliegue de `chat-webhook`, secretos y URL del webhook en Meta.
+
+---
+
 ## Estado
 
 | Release | Estado |
@@ -164,3 +193,4 @@ Entrega: APK nuevo (almacenamiento local).
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
 | Release 5 | Pendiente |
+| Release 6 | Diseño previo publicado; esperando decisiones |
