@@ -177,6 +177,20 @@ Núcleo independiente del canal (se podría sumar Telegram sin rehacerlo).
 - D1 Canal (Cloud API oficial de Meta, Twilio, librería no oficial o Telegram primero) · D2 Número del bot · D3 Cargar directo o confirmar · D4 Modelo de Claude (Opus 5.5 ≈ USD 3–6/mes o Haiku 5.5 ≈ USD 0,20/mes) · D5 Quién lo usa · D6 Valores por defecto · D7 Categoría nueva · D8 Cuánto se guarda el chat · D9 Extras · D10 Lugar en el plan.
 - Hace falta: cuenta de Meta para desarrolladores, un chip para el número del bot, clave de API de Anthropic (se carga como secreto en Supabase) y frases reales para los tests.
 
+**Decisiones tomadas (12/12/2026):** se aceptan todas las recomendaciones.
+D1 API oficial de WhatsApp de Meta (Telegram sólo si el alta en Meta se traba) ·
+D2 chip prepago nuevo para el bot · D3 carga directo con botones Deshacer y
+Cambiar categoría; pregunta sólo si falta el monto · D4 Claude Opus 5.5 ·
+D5 cada miembro vincula su número · D6 sin fecha = hoy, sin medio de pago =
+vacío, pagado salvo "vence"/"hay que pagar" (queda pendiente con vencimiento) ·
+D7 sin categoría que encaje va a "Otros" y avisa · D8 el chat se guarda 30 días ·
+D9 sí a 6.6 y 6.7, no a 6.8 ni a avisos por WhatsApp · D10 va **después de
+Release 2**, antes de la 3.
+
+**Pendiente del dueño:** cuenta de Meta para desarrolladores y app con WhatsApp,
+chip del bot, clave de la API de Anthropic y diez frases reales. Sin eso se
+puede programar y probar con el número de prueba de Meta, pero no usarlo en casa.
+
 Datos: valor `'chat'` en `expense_source_type`; tablas `chat_links`, `chat_link_codes` y `chat_messages`. Todo aditivo.
 
 Entrega: **EAS Update** (sin dependencias nativas). Al pasar a `main`: migración, despliegue de `chat-webhook`, secretos y URL del webhook en Meta.
@@ -184,6 +198,8 @@ Entrega: **EAS Update** (sin dependencias nativas). Al pasar a `main`: migració
 ---
 
 ## Estado
+
+Orden de trabajo: Release 1 → 2 → **6** → 3 → 4 → 5.
 
 | Release | Estado |
 |---------|--------|
@@ -193,4 +209,4 @@ Entrega: **EAS Update** (sin dependencias nativas). Al pasar a `main`: migració
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
 | Release 5 | Pendiente |
-| Release 6 | Diseño previo publicado; esperando decisiones |
+| Release 6 | Decisiones tomadas; va después de Release 2. Esperando el alta en Meta y la clave de Anthropic |

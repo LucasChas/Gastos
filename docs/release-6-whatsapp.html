@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Release 6 WhatsApp</title>
-<meta name="claude:search" content="Diseño previo de una release de una app de gastos del hogar: cargar gastos escribiendo por WhatsApp. Muestra maquetas de la conversación con el bot, el recorrido del mensaje hasta la base de datos, los cambios de esquema, costos, riesgos y las decisiones pendientes con opciones y recomendación. Parecido a un documento de diseño técnico o una propuesta de producto.">
+<meta name="claude:search" content="Diseño previo de una release de una app de gastos del hogar: cargar gastos escribiendo por WhatsApp. Muestra maquetas de la conversación con el bot, el recorrido del mensaje hasta la base de datos, los cambios de esquema, costos, riesgos y las decisiones tomadas con sus opciones. Parecido a un documento de diseño técnico o una propuesta de producto.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -100,7 +100,7 @@ ul.r li{margin-bottom:8px}
   <div>
    <h1>Release 6: cargar gastos escribiendo por WhatsApp</h1>
    <p class="lead">Le escribís al número de Cuentas Claras "gasté 6 lucas en comida para el gato" y el gasto aparece en la app, con categoría y fecha. Si falta algo, el bot pregunta; si te equivocaste, lo corregís en el mismo chat.</p>
-   <div class="ask"><b>Qué necesito de vos:</b> responder las decisiones D1 a D10 (al final) y conseguir tres cosas: una cuenta de Meta para desarrolladores, un número de teléfono para el bot y una clave de la API de Anthropic. Sin eso no se programa nada.</div>
+   <div class="ask"><b>Decisiones tomadas el 12/12/2026.</b> Falta conseguir tres cosas: una cuenta de Meta para desarrolladores, un número de teléfono para el bot y una clave de la API de Anthropic. Sin eso no se programa nada.</div>
    <div class="figs">
     <div><strong>8 ítems</strong><span>4 imprescindibles</span></div>
     <div><strong>3 tablas</strong><span>nuevas, todo aditivo</span></div>
@@ -283,7 +283,8 @@ chat_messages         -- contexto de la charla
 </div></section>
 
 <section class="band alt" id="decisiones"><div class="wrap">
- <h2>Decisiones pendientes: diez, cada una con mi recomendación</h2>
+ <h2>Decisiones: aceptadas las diez recomendaciones (12/12/2026)</h2>
+ <p class="rec"><b>Decidido:</b> se programa todo según las recomendaciones de abajo. La release va después de Release 2.</p>
  <div class="dec" id="dec"></div>
  <h3 style="margin-top:28px">Información que tenés que conseguir</h3>
  <ul class="r">
