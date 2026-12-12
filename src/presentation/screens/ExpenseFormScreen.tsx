@@ -13,15 +13,16 @@ import { nextDueDateForDay } from '../../domain/services/DueReminders';
 import { useReminders } from '../providers/RemindersProvider';
 import { AttachmentsCard } from '../components/AttachmentsCard';
 import { DateField } from '../components/DateField';
+import { DetailList } from '../components/DetailList';
 import { categoryIconName, Icon, PAYMENT_METHOD_ICONS } from '../components/Icon';
 import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
 import { Button, Card, Chip, ChipGroup, Field, LoadingView, SegmentedControl, TextField } from '../components/ui';
-import { todayISO } from '../format';
+import { formatMoney, todayISO } from '../format';
 import { useAttachmentMutations } from '../hooks/useAttachments';
-import { useCatalog, useExpense, useExpenseMutations } from '../hooks/useExpenses';
+import { useCatalog, useExpense, useExpenseItems, useExpenseMutations } from '../hooks/useExpenses';
 import { useMembers } from '../hooks/useManagement';
 import { memberLabel } from '../../domain/entities/Household';
-import { useSelectedPeriod } from '../providers/AppProviders';
+import { useHousehold, useSelectedPeriod } from '../providers/AppProviders';
 import { makeStyles, spacing, useTheme } from '../theme/theme';
 
 const useStyles = makeStyles((c) => ({
@@ -177,6 +178,8 @@ function ExpenseForm({
   const { register, update, remove } = useExpenseMutations();
   const members = useMembers();
   const isEdit = Boolean(expenseId);
+  const household = useHousehold();
+  const items = useExpenseItems(existing);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const [form, setForm] = useState<FormState>(initial);
@@ -445,6 +448,13 @@ function ExpenseForm({
             </Field>
           ) : null}
         </Card>
+
+        {items.data?.length ? (
+          <Card>
+            <Text style={s.cardTitle}>DETALLE DEL RESUMEN · {items.data.length} CONSUMOS</Text>
+            <DetailList details={items.data} money={(n) => formatMoney(n, household.currency)} />
+          </Card>
+        ) : null}
 
         <AttachmentsCard expenseId={expenseId} pending={pendingFiles} onPendingChange={setPendingFiles} />
         {errors.file ? <Text style={{ color: colors.increase, fontSize: 13 }}>{errors.file}</Text> : null}

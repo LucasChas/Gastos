@@ -6,6 +6,7 @@
 import type { Attachment, LocalFile } from '../../domain/entities/Attachment';
 import { slugify, type Category } from '../../domain/entities/Category';
 import type { Expense, ExpenseSearchFilters, ExpenseUpdate } from '../../domain/entities/Expense';
+import type { ExpenseItem, ExpenseItemDraft } from '../../domain/entities/ExpenseItem';
 import type { Household, HouseholdMember } from '../../domain/entities/Household';
 import type { PaymentMethod } from '../../domain/entities/PaymentMethod';
 import type {
@@ -20,6 +21,7 @@ import type {
   CategoryRepository,
   CategoryUpdate,
   ExpenseChangeFeed,
+  ExpenseItemRepository,
   ExpenseRepository,
   HouseholdRepository,
   PaymentMethodRepository,
@@ -126,6 +128,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository, ExpenseChan
       expenseDate: draft.expenseDate,
       period: draft.period,
       dueDate: draft.dueDate ?? null,
+      isEstimated: draft.isEstimated ?? false,
     });
     return { status: 'updated', expense };
   }
@@ -415,5 +418,20 @@ export class InMemoryAttachmentRepository implements AttachmentRepository {
 
   async viewUrl(attachment: Attachment) {
     return attachment.storagePath;
+  }
+}
+
+export class InMemoryExpenseItemRepository implements ExpenseItemRepository {
+  private items: ExpenseItem[] = [];
+
+  async listForExpense(expenseId: string) {
+    return this.items.filter((i) => i.expenseId === expenseId).sort((a, b) => a.position - b.position);
+  }
+
+  async replaceForExpense(_householdId: string, expenseId: string, drafts: ExpenseItemDraft[]) {
+    this.items = this.items.filter((i) => i.expenseId !== expenseId);
+    const created = drafts.map((d, position) => ({ ...d, id: newId('item'), expenseId, position }));
+    this.items.push(...created);
+    return created;
   }
 }

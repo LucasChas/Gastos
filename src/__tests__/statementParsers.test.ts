@@ -26,49 +26,55 @@ describe('detección del proveedor', () => {
 
 describe('Tarjeta Naranja', () => {
   const parsed = naranjaStatementParser.parse(NARANJA_TEXT);
-  const byCoupon = (c: string) => parsed.items.find((i) => i.externalId.endsWith(`:${c}`))!;
+  const details = parsed.details ?? [];
+  const detail = (d: string) => details.find((x) => x.description === d)!;
 
-  it('lee vencimiento, número y totales, y la suma coincide', () => {
-    expect(parsed).toMatchObject({ kind: 'card_statement', reference: '11112222', dueDate: '2026-12-10', total: 161500, totalUsd: 2 });
+  it('lee vencimiento, número y totales, y el detalle suma el total', () => {
+    expect(parsed).toMatchObject({ kind: 'card_statement', reference: '11112222', dueDate: '2026-12-10', total: 161500, totalUsd: 2, usdRate: 1500 });
     expect(parsed.warnings.some((w) => /no coincide|no suman/.test(w))).toBe(false);
-    expect(parsed.items).toHaveLength(10);
+    expect(details).toHaveLength(10);
   });
 
-  it('cada consumo vence con el resumen y se imputa a ese mes', () => {
-    for (const item of parsed.items) expect(item).toMatchObject({ dueDate: '2026-12-10', periodKey: '2026-12', status: 'pending', paidWithCard: true });
-    expect(byCoupon('6843')).toMatchObject({ description: 'SUPER CENTRO', amount: 40000, date: '2026-11-12' });
+  it('un solo gasto "Tarjeta Naranja" por el total, con los dólares pesificados (E1/E2)', () => {
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]).toMatchObject({
+      externalId: 'naranja:11112222',
+      description: 'Tarjeta Naranja · resumen diciembre',
+      amount: 164500,
+      date: '2026-11-27',
+      dueDate: '2026-12-10',
+      periodKey: '2026-12',
+      categoryHint: 'tarjetas',
+      isEstimated: true,
+    });
   });
 
-  it('en cuotas carga sólo la cuota de este resumen (D5)', () => {
-    expect(byCoupon('190')).toMatchObject({ description: 'HELADERA SA (cuota 5/6)', amount: 50000 });
-  });
-
-  it('deja destildadas las cuotas de Plan Z de compras anteriores', () => {
-    expect(byCoupon('355025')).toMatchObject({ description: 'Cuota Plan Z NOV/26 (2/3)' });
-    expect(byCoupon('355025').skipReason).toMatch(/Plan Z/);
-  });
-
-  it('pasa los dólares a pesos con la cotización del resumen y los deja estimados', () => {
-    expect(byCoupon('574774')).toMatchObject({ amount: 3000, isEstimated: true });
-    expect(byCoupon('574774').notes).toMatch(/u\$s 2,00 .*puede cambiar al pagar/);
-    expect(byCoupon('574774').notes).toMatch(/adicional \(Beto\)/);
-    expect(parsed.warnings.some((w) => /dólares/.test(w))).toBe(true);
-  });
-
-  it('comisión, IVA y sellos como gastos de la tarjeta; ignora el pago anterior', () => {
-    const charges = parsed.items.filter((i) => i.categoryHint === 'tarjetas').map((i) => [i.description, i.amount]);
+  it('detalle agrupado: titular, adicional y cargos de la tarjeta', () => {
+    expect(detail('SUPER CENTRO')).toMatchObject({ amount: 40000, date: '2026-11-12', group: 'Titular' });
+    expect(detail('HELADERA SA')).toMatchObject({ amount: 50000, installment: 'cuota 5/6' });
+    expect(detail('LIBRERIA').group).toMatch(/Adicional \(Beto\)/);
+    const charges = details.filter((d) => d.isCardCharge).map((d) => [d.description, d.amount]);
     expect(charges).toEqual([
       ['Comision por mantenimiento de cuenta', 1000],
-      ['IVA de la tarjeta', 210],
+      ['IVA', 210],
       ['Impuesto de sellos', 5290],
     ]);
-    expect(parsed.items.some((i) => /PAGO EN PESOS/.test(i.description))).toBe(false);
+    expect(details.some((d) => /PAGO EN PESOS/.test(d.description))).toBe(false);
   });
 
-  it('referencias estables para no duplicar al reimportar', () => {
-    const again = naranjaStatementParser.parse(NARANJA_TEXT);
-    expect(again.items.map((i) => i.externalId)).toEqual(parsed.items.map((i) => i.externalId));
-    expect(new Set(parsed.items.map((i) => i.externalId)).size).toBe(parsed.items.length);
+  it('cuotas de Plan Z de resúmenes anteriores y consumos en dólares', () => {
+    expect(detail('Cuota Plan Z NOV/26')).toMatchObject({ amount: 30000, notes: expect.stringMatching(/Plan Z/) });
+    expect(detail('SERVICIO DIGITAL')).toMatchObject({ amount: 3000, usdAmount: 2 });
+    expect(parsed.warnings.some((w) => /u\$s 2,00 .*estimado/.test(w))).toBe(true);
+  });
+
+  it('opciones de pago: total, Plan Z en 3 y en 2, pago mínimo (E4)', () => {
+    expect(parsed.paymentOptions).toEqual([
+      { id: 'total', label: 'Total', amount: 161500, plusUsd: true, detail: null },
+      { id: 'plan_z_3', label: 'Plan Z en 3', amount: 60000, plusUsd: true, detail: 'y 2 cuotas de $51.000,00 sin interés' },
+      { id: 'plan_z_2', label: 'Plan Z en 2', amount: 90000, plusUsd: true, detail: 'y 1 cuota de $75.000,00 sin interés' },
+      { id: 'minimum', label: 'Pago mínimo', amount: 20000, plusUsd: false, detail: 'y 6 cuotas de $28.000,00 con interés' },
+    ]);
   });
 
   it('avisa si lo leído no suma el total', () => {

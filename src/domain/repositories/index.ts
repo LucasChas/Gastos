@@ -3,6 +3,7 @@
  * la infraestructura las implementa — Supabase, memoria, SQLite offline, etc.).
  */
 import type { Attachment, LocalFile } from '../entities/Attachment';
+import type { ExpenseItem, ExpenseItemDraft } from '../entities/ExpenseItem';
 import type { Category } from '../entities/Category';
 import type { Expense, ExpenseDraft, ExpenseSearchFilters, ExpenseUpdate } from '../entities/Expense';
 import type { Household, HouseholdMember } from '../entities/Household';
@@ -112,4 +113,11 @@ export interface AttachmentRepository {
   remove(attachment: Attachment): Promise<void>;
   /** Dirección temporal (1 hora) para ver o descargar el archivo. */
   viewUrl(attachment: Attachment): Promise<string>;
+}
+
+/** Detalle de un gasto (consumos de un resumen de tarjeta). */
+export interface ExpenseItemRepository {
+  listForExpense(expenseId: string): Promise<ExpenseItem[]>;
+  /** Reemplaza todo el detalle (reimportar el mismo resumen no duplica renglones). */
+  replaceForExpense(householdId: string, expenseId: string, items: ExpenseItemDraft[]): Promise<ExpenseItem[]>;
 }

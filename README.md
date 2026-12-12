@@ -173,11 +173,11 @@ PDF a la Edge Function `pdf-text` (`supabase/functions/pdf-text`, pdf.js vía `u
 texto con las columnas alineadas; no guarda nada. El parser del proveedor
 (`src/adapters/ingestion/automated/parsers/`) lo interpreta y el caso de uso `ImportStatement` propone
 qué cargar: lo ya importado o parecido a algo cargado a mano arranca destildado, y si el mes tiene el gasto
-fijo pre-cargado (estimado) se completa ese gasto en vez de crear otro. A las facturas se les adjunta el PDF.
+fijo pre-cargado (estimado) se completa ese gasto en vez de crear otro. El PDF queda adjunto al gasto.
 
 | Proveedor | Qué carga |
 |---|---|
-| Tarjeta Naranja | Cada consumo con la tarjeta y el vencimiento del resumen; sólo la cuota del mes; las cuotas de Plan Z de compras anteriores, destildadas; dólares a la cotización del resumen, como estimados; comisión, IVA y sellos. Avisa si lo leído no suma el total. "Marcar pagado" en un consumo ofrece pasar todo el resumen. |
+| Tarjeta Naranja | **Un solo gasto** "Tarjeta Naranja · resumen <mes>" en Tarjetas de Crédito, por lo que se elige pagar (total, Plan Z en 3 o en 2, pago mínimo u otro monto). Los dólares se suman a la cotización del resumen y el gasto queda estimado. Los consumos, cuotas, Plan Z, adicionales, comisión, IVA y sellos se guardan como **detalle** (tabla `expense_items`) y se ven en la pantalla del gasto. Propone quitar las compras ya cargadas a mano con la tarjeta (mismo monto, ±3 días). Avisa si el detalle no suma el total. |
 | Luz EPEC | Total, 1.er vencimiento, kWh y bimestre (en notas) |
 | Personal | Lo facturado en el mes (sin saldo anterior), vencimiento, nº de factura |
 | Starlink | Cargos totales y fecha límite; pagado si "Total adeudado" es 0 |

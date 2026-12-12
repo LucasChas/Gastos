@@ -1,14 +1,24 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { parseAmount } from '../../domain/value-objects/parseAmount';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normalizeFile } from '../../application/use-cases/ManageAttachments';
-import type { ImportCandidate, ImportChoice, ImportOutcome, ImportPreview } from '../../application/use-cases/ImportStatement';
+import {
+  paymentOptionAmount,
+  type CardPayment,
+  type ImportCandidate,
+  type ImportChoice,
+  type ImportOutcome,
+  type ImportPreview,
+} from '../../application/use-cases/ImportStatement';
 import type { LocalFile } from '../../domain/entities/Attachment';
 import type { Category } from '../../domain/entities/Category';
 import { CategoryBadge, Icon } from '../components/Icon';
+import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
 import { pickDocuments } from '../components/pickFiles';
-import { Button, Card, Chip, ChipGroup, EmptyState } from '../components/ui';
+import { DetailList } from '../components/DetailList';
+import { Button, Card, Chip, ChipGroup, EmptyState, TextField } from '../components/ui';
 import { formatMoney, formatShortDate } from '../format';
 import { useCatalog, useImportStatement } from '../hooks/useExpenses';
 import { useContainer, useHousehold } from '../providers/AppProviders';
@@ -83,6 +93,10 @@ const useStyles = makeStyles((c) => ({
   },
   sheetTitle: { fontSize: 17, fontWeight: '700', color: c.textPrimary },
   group: { fontSize: 12, fontWeight: '700', color: c.textTertiary, letterSpacing: 0.5, marginTop: spacing.sm, marginBottom: 6 },
+  sectionTitle: { fontSize: 15, fontWeight: '700', color: c.textPrimary, marginBottom: spacing.sm },
+  option: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.sm },
+  optionBody: { flex: 1, minWidth: 0 },
+  optionLabel: { fontSize: 15, fontWeight: '600', color: c.textPrimary },
 }));
 
 type Step =
@@ -107,6 +121,9 @@ export function ImportScreen() {
   const [choices, setChoices] = useState<Record<string, ImportChoice>>({});
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<ImportCandidate | null>(null);
+  const [optionId, setOptionId] = useState<CardPayment['optionId']>('total');
+  const [customAmount, setCustomAmount] = useState('');
+  const [removeIds, setRemoveIds] = useState<Set<string>>(new Set());
 
   const providers = adapters.list().find((a) => a.id === 'pdf')?.providers ?? [];
   const categories = useMemo(() => catalog.data?.categories ?? [], [catalog.data]);
@@ -121,6 +138,10 @@ export function ImportScreen() {
       const file = normalizeFile(picked);
       const result = await preview.mutateAsync(file);
       setChoices(Object.fromEntries(result.candidates.map((c) => [c.key, { selected: c.selected, categoryId: c.categoryId }])));
+      setOptionId('total');
+      setCustomAmount('');
+      // E3: las compras cargadas a mano que están en el resumen se proponen quitar.
+      setRemoveIds(new Set(result.duplicates.map((d) => d.expense.id)));
       setStep({ name: 'review', file, preview: result });
     } catch (e) {
       setError((e as Error).message || 'No se pudo leer el PDF.');
@@ -131,7 +152,19 @@ export function ImportScreen() {
     if (step.name !== 'review') return;
     setError(null);
     try {
-      const outcome = await confirm.mutateAsync({ preview: step.preview, choices, file: step.file });
+      let payment: CardPayment | undefined;
+      if (step.preview.statement.kind === 'card_statement') {
+        if (optionId === 'custom') {
+          const amount = parseAmount(customAmount);
+          if (amount === null || amount <= 0) return setError('Ingresá cuánto vas a pagar.');
+          payment = { optionId: 'custom', amount };
+        } else payment = { optionId };
+      }
+      const outcome = await confirm.mutateAsync({
+        preview: step.preview,
+        confirmation: { choices, payment, removeExpenseIds: [...removeIds] },
+        file: step.file,
+      });
       setStep({ name: 'done', outcome, preview: step.preview });
     } catch (e) {
       setError((e as Error).message || 'No se pudo cargar. No se guardó nada nuevo; probá de nuevo.');
@@ -162,10 +195,9 @@ export function ImportScreen() {
               <Text style={s.text}>• {outcome.completed.length} gasto fijo completado con el monto real</Text>
             ) : null}
             {outcome.updated.length ? <Text style={s.text}>• {outcome.updated.length} ya importados, actualizados</Text> : null}
+            {outcome.detailCount ? <Text style={s.text}>• {outcome.detailCount} consumos guardados como detalle del gasto</Text> : null}
+            {outcome.removed ? <Text style={s.text}>• {outcome.removed} cargados a mano quitados (ya están en el resumen)</Text> : null}
             {outcome.attachedTo ? <Text style={s.text}>• El PDF quedó adjunto como comprobante</Text> : null}
-            {step.preview.statement.kind === 'card_statement' ? (
-              <Text style={s.text}>• Al pagar el resumen, marcá cualquiera de los consumos como pagado: se ofrece pasar todo el resumen.</Text>
-            ) : null}
           </View>
           {outcome.attachmentError ? <Text style={[s.error, { marginTop: spacing.md }]}>No se pudo adjuntar el PDF: {outcome.attachmentError}</Text> : null}
         </Card>
@@ -200,18 +232,193 @@ export function ImportScreen() {
     );
   }
 
-  const { statement, candidates, cardMethod } = step.preview;
-  const selected = candidates.filter((c) => choices[c.key]?.selected);
-  const selectedTotal = selected.reduce((sum, c) => sum + c.amount, 0);
+  const { statement, candidates, duplicates } = step.preview;
   const isCard = statement.kind === 'card_statement';
   const setChoice = (key: string, change: Partial<ImportChoice>) =>
     setChoices((prev) => ({ ...prev, [key]: { ...prev[key], ...change } }));
+  const categorySheet = (
+    <CategorySheet
+      visible={editing !== null}
+      categories={categories}
+      selectedId={editing ? choices[editing.key]?.categoryId : undefined}
+      onClose={() => setEditing(null)}
+      onSelect={(id) => {
+        if (editing) setChoice(editing.key, { categoryId: id, selected: true });
+        setEditing(null);
+      }}
+    />
+  );
+  const warningList = statement.warnings.map((w) => (
+    <View key={w} style={s.warning}>
+      <Icon name="alert-triangle" size={16} color={colors.pending} />
+      <Text style={s.warningText}>{w}</Text>
+    </View>
+  ));
+
+  if (isCard) {
+    const candidate = candidates[0];
+    const choice = candidate ? choices[candidate.key] : undefined;
+    const category = candidate ? (byId.get(choice?.categoryId ?? candidate.categoryId) ?? null) : null;
+    const options = statement.paymentOptions ?? [];
+    const custom = parseAmount(customAmount);
+    const chosen =
+      optionId === 'custom'
+        ? custom
+        : (() => {
+            const option = options.find((o) => o.id === optionId);
+            return option ? paymentOptionAmount(statement, option) : (candidate?.amount ?? statement.total);
+          })();
+    const toggleRemove = (id: string) =>
+      setRemoveIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    return (
+      <View style={s.screen}>
+        <KeyboardAwareScrollView contentContainerStyle={s.content}>
+          <Card>
+            <Text style={s.title}>{statement.title}</Text>
+            <Text style={s.small}>
+              Resumen {statement.reference}
+              {statement.dueDate ? ` · vence ${formatShortDate(statement.dueDate)}` : ''}
+            </Text>
+            <View style={s.summary}>
+              <View>
+                <Text style={s.sumLabel}>Total del resumen</Text>
+                <Text style={s.sumValue}>
+                  {money(statement.total)}
+                  {statement.totalUsd ? ` + u$s ${statement.totalUsd.toFixed(2).replace('.', ',')}` : ''}
+                </Text>
+              </View>
+              {candidate ? (
+                <View>
+                  <Text style={s.sumLabel}>En pesos</Text>
+                  <Text style={s.sumValue}>
+                    {candidate.item.isEstimated ? '≈ ' : ''}
+                    {money(candidate.amount)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={[s.text, { marginTop: spacing.md }]}>
+              Se carga como un solo gasto; los {statement.details?.length ?? 0} consumos quedan guardados como detalle.
+            </Text>
+            {candidate?.note ? <Text style={[s.noteStrong, { marginTop: spacing.sm }]}>{candidate.note}</Text> : null}
+            {candidate ? (
+              <Pressable
+                style={[s.category, { marginTop: spacing.md }]}
+                onPress={() => setEditing(candidate)}
+                accessibilityRole="button"
+                accessibilityLabel="Cambiar categoría"
+              >
+                <CategoryBadge category={category} size={20} />
+                <Text style={s.categoryText}>{category?.name ?? 'Elegir categoría'}</Text>
+                <Icon name="chevron-down" size={14} color={colors.textSecondary} />
+              </Pressable>
+            ) : null}
+          </Card>
+
+          {warningList}
+
+          <Card>
+            <Text style={s.sectionTitle}>¿Cuánto vas a pagar?</Text>
+            {options.map((o) => (
+              <PaymentRow
+                key={o.id}
+                label={o.label}
+                amount={`${o.plusUsd && statement.usdRate ? '≈ ' : ''}${money(paymentOptionAmount(statement, o))}`}
+                detail={o.detail}
+                selected={optionId === o.id}
+                onPress={() => setOptionId(o.id)}
+              />
+            ))}
+            <PaymentRow
+              label="Otro monto"
+              amount=""
+              detail="Si vas a pagar otra cosa, escribila."
+              selected={optionId === 'custom'}
+              onPress={() => setOptionId('custom')}
+            />
+            {optionId === 'custom' ? (
+              <TextField
+                value={customAmount}
+                onChangeText={setCustomAmount}
+                placeholder="Monto a pagar"
+                keyboardType="decimal-pad"
+                icon="dollar-sign"
+                autoFocus
+              />
+            ) : null}
+          </Card>
+
+          {duplicates.length ? (
+            <Card>
+              <Text style={s.sectionTitle}>Ya cargados a mano</Text>
+              <Text style={s.text}>
+                Estas compras ya están en el resumen. Las tildadas se quitan para que no se cuenten dos veces (quedan en
+                Eliminados).
+              </Text>
+              {duplicates.map((d, i) => {
+                const checked = removeIds.has(d.expense.id);
+                return (
+                  <View key={d.expense.id}>
+                    {i > 0 ? <View style={s.divider} /> : null}
+                    <Pressable
+                      style={s.row}
+                      onPress={() => toggleRemove(d.expense.id)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                      accessibilityLabel={`Quitar ${d.expense.concept}`}
+                    >
+                      <Icon
+                        name={checked ? 'check-square' : 'square'}
+                        size={22}
+                        color={checked ? colors.accent : colors.textTertiary}
+                      />
+                      <View style={s.body}>
+                        <Text style={s.concept} numberOfLines={2}>
+                          {d.expense.concept}
+                        </Text>
+                        <Text style={s.note}>
+                          {formatShortDate(d.expense.expenseDate)} · en el resumen: {d.detail.description}
+                        </Text>
+                      </View>
+                      <Text style={s.amount}>{money(d.expense.amount)}</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </Card>
+          ) : null}
+
+          <Card>
+            <Text style={s.sectionTitle}>Detalle del resumen</Text>
+            <DetailList details={statement.details ?? []} money={money} />
+          </Card>
+          {error ? <Text style={s.error}>{error}</Text> : null}
+        </KeyboardAwareScrollView>
+
+        <View style={[s.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+          <Button
+            label={chosen ? `Cargar resumen · ${money(chosen)}` : 'Cargar resumen'}
+            icon="check"
+            onPress={() => void save()}
+            loading={confirm.isPending}
+            disabled={!candidate || !choice?.selected}
+          />
+          <Button label="Elegir otro PDF" variant="ghost" onPress={() => setStep({ name: 'pick' })} disabled={confirm.isPending} />
+        </View>
+        {categorySheet}
+      </View>
+    );
+  }
+
+  const selected = candidates.filter((c) => choices[c.key]?.selected);
+  const selectedTotal = selected.reduce((sum, c) => sum + c.amount, 0);
   const setAll = (value: boolean) =>
     setChoices((prev) => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v, selected: value }])));
-  const warnings = [
-    ...statement.warnings,
-    ...(isCard && !cardMethod ? ['No encontré la tarjeta en tus medios de pago: los consumos se cargan sin medio de pago.'] : []),
-  ];
 
   return (
     <View style={s.screen}>
@@ -219,16 +426,13 @@ export function ImportScreen() {
         <Card>
           <Text style={s.title}>{statement.title}</Text>
           <Text style={s.small}>
-            {isCard ? 'Resumen' : 'Factura'} {statement.reference}
+            Factura {statement.reference}
             {statement.dueDate ? ` · vence ${formatShortDate(statement.dueDate)}` : ''}
           </Text>
           <View style={s.summary}>
             <View>
               <Text style={s.sumLabel}>Total del PDF</Text>
-              <Text style={s.sumValue}>
-                {money(statement.total)}
-                {statement.totalUsd ? ` + u$s ${statement.totalUsd.toFixed(2).replace('.', ',')}` : ''}
-              </Text>
+              <Text style={s.sumValue}>{money(statement.total)}</Text>
             </View>
             <View>
               <Text style={s.sumLabel}>A cargar ({selected.length})</Text>
@@ -237,12 +441,7 @@ export function ImportScreen() {
           </View>
         </Card>
 
-        {warnings.map((w) => (
-          <View key={w} style={s.warning}>
-            <Icon name="alert-triangle" size={16} color={colors.pending} />
-            <Text style={s.warningText}>{w}</Text>
-          </View>
-        ))}
+        {warningList}
 
         <Card>
           <View style={s.listHeader}>
@@ -279,18 +478,35 @@ export function ImportScreen() {
         />
         <Button label="Elegir otro PDF" variant="ghost" onPress={() => setStep({ name: 'pick' })} disabled={confirm.isPending} />
       </View>
-
-      <CategorySheet
-        visible={editing !== null}
-        categories={categories}
-        selectedId={editing ? choices[editing.key]?.categoryId : undefined}
-        onClose={() => setEditing(null)}
-        onSelect={(id) => {
-          if (editing) setChoice(editing.key, { categoryId: id, selected: true });
-          setEditing(null);
-        }}
-      />
+      {categorySheet}
     </View>
+  );
+}
+
+function PaymentRow({
+  label,
+  amount,
+  detail,
+  selected,
+  onPress,
+}: {
+  label: string;
+  amount: string;
+  detail: string | null;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const s = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable style={s.option} onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: selected }}>
+      <Icon name={selected ? 'check-circle' : 'circle'} size={22} color={selected ? colors.accent : colors.textTertiary} />
+      <View style={s.optionBody}>
+        <Text style={s.optionLabel}>{label}</Text>
+        {detail ? <Text style={s.note}>{detail}</Text> : null}
+      </View>
+      {amount ? <Text style={s.amount}>{amount}</Text> : null}
+    </Pressable>
   );
 }
 

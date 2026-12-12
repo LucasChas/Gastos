@@ -1,12 +1,16 @@
 import type { Expense, ExpenseStatus, ExpenseUpdate } from '../../domain/entities/Expense';
 import type { PaymentMethod } from '../../domain/entities/PaymentMethod';
 import { NotFoundError, ValidationError } from '../../domain/errors';
-import type { ExpenseRepository } from '../../domain/repositories';
+import type { ExpenseItem } from '../../domain/entities/ExpenseItem';
+import type { ExpenseItemRepository, ExpenseRepository } from '../../domain/repositories';
 import { round2 } from '../../domain/services/ExpenseAnalytics';
 
 /** Comandos sobre un gasto existente (editar, pagar, eliminar). */
 export class ManageExpense {
-  constructor(private readonly expenses: ExpenseRepository) {}
+  constructor(
+    private readonly expenses: ExpenseRepository,
+    private readonly itemsRepo?: ExpenseItemRepository,
+  ) {}
 
   async get(id: string): Promise<Expense> {
     const expense = await this.expenses.findById(id);
@@ -41,24 +45,9 @@ export class ManageExpense {
     return this.expenses.update(id, changes);
   }
 
-  /**
-   * Gastos que vinieron del mismo resumen de tarjeta (misma referencia "pdf:<emisor>:<nro>:").
-   * Vacío si el gasto no es de un resumen importado.
-   */
-  async statementSiblings(expense: Expense): Promise<Expense[]> {
-    const prefix = statementPrefix(expense);
-    if (!prefix) return [];
-    const sameMonth = await this.expenses.findByPeriodRange(expense.householdId, expense.period, expense.period);
-    return sameMonth.filter((e) => !e.deletedAt && e.externalReferenceId?.startsWith(prefix));
-  }
-
-  /** "Marcar resumen pagado": pasa a pagados todos los consumos pendientes del resumen. */
-  async markStatementPaid(expense: Expense, paymentMethodId?: string | null): Promise<Expense[]> {
-    const siblings = await this.statementSiblings(expense);
-    const pending = siblings.length ? siblings.filter((e) => e.status !== 'paid') : [expense];
-    const updated: Expense[] = [];
-    for (const e of pending) updated.push(await this.markPaid(e.id, paymentMethodId));
-    return updated;
+  /** Detalle del gasto (consumos de un resumen de tarjeta); vacío si no tiene. */
+  items(expenseId: string): Promise<ExpenseItem[]> {
+    return this.itemsRepo ? this.itemsRepo.listForExpense(expenseId) : Promise.resolve([]);
   }
 
   /** Cualquier miembro puede eliminar; la base registra quién y cuándo. */
@@ -87,9 +76,3 @@ export function suggestPaymentMethodId(expense: Pick<Expense, 'paymentMethodId'>
   return active.find((m) => m.type === 'bank_transfer')?.id ?? null;
 }
 
-/** Prefijo común de los consumos de un resumen de tarjeta importado ("pdf:naranja:12345678:"). */
-export function statementPrefix(expense: Pick<Expense, 'sourceType' | 'externalReferenceId'>): string | null {
-  if (expense.sourceType !== 'pdf_parser' || !expense.externalReferenceId) return null;
-  const m = /^(pdf:naranja:[^:]+:)/.exec(expense.externalReferenceId);
-  return m ? m[1] : null;
-}

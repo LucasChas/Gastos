@@ -94,22 +94,22 @@ describe('Plantillas recurrentes', () => {
 });
 
 describe('PdfParserAdapter', () => {
-  it('carga cada consumo del resumen (sin las cuotas de Plan Z) y es idempotente', async () => {
+  it('carga el resumen como un solo gasto en Tarjetas y es idempotente', async () => {
     const { ingest } = setup();
     const run = () => ingest.execute('pdf', { fileUri: 'file://resumen.pdf' }, { householdId: H });
     const first = await run();
-    expect(first.created).toHaveLength(9);
-    expect(first.created.find((e) => e.concept === 'Impuesto de sellos')).toMatchObject({
-      amount: 5290,
+    expect(first.created).toHaveLength(1);
+    expect(first.created[0]).toMatchObject({
+      amount: 164500,
       categoryId: TARJETAS,
       sourceType: 'pdf_parser',
       dueDate: '2026-12-10',
-      externalReferenceId: 'pdf:naranja:11112222:impuesto-de-sellos',
+      externalReferenceId: 'pdf:naranja:11112222',
     });
-    expect(first.created.every((e) => e.period.key === '2026-12')).toBe(true);
+    expect(first.created[0].period.key).toBe('2026-12');
     const second = await run();
     expect(second.created).toHaveLength(0);
-    expect(second.updated).toHaveLength(9);
+    expect(second.updated).toHaveLength(1);
   });
 });
 

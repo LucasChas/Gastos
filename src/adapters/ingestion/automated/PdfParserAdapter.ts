@@ -3,10 +3,15 @@ import type {
   AdapterValidationResult,
   IngestionContext,
 } from '../../../application/ports/ExpenseIngestionAdapter';
-import type { ParsedStatement, StatementItem } from '../../../application/ports/StatementReader';
+import type {
+  ParsedStatement,
+  PaymentOption,
+  StatementDetail,
+  StatementItem,
+} from '../../../application/ports/StatementReader';
 import { BaseAutomatedAdapter, type RawStatementItem } from './BaseAutomatedAdapter';
 
-export type { ParsedStatement, StatementItem };
+export type { ParsedStatement, PaymentOption, StatementDetail, StatementItem };
 
 export interface PdfParserInput {
   /** URI local (expo-document-picker) o path en Supabase Storage. */
@@ -88,7 +93,7 @@ export class PdfParserAdapter extends BaseAutomatedAdapter<PdfParserInput> {
 
   protected async fetchItems(input: PdfParserInput, context: IngestionContext): Promise<RawStatementItem[]> {
     const parsed = await this.read(input, context.signal);
-    return parsed.items.filter((i) => !i.skipReason);
+    return parsed.items;
   }
 
   protected override referencePrefix(): string {

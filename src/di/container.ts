@@ -31,6 +31,7 @@ import { RegisterManualExpense } from '../application/use-cases/RegisterManualEx
 import type {
   AttachmentRepository,
   CategoryRepository,
+  ExpenseItemRepository,
   ExpenseChangeFeed,
   ExpenseRepository,
   HouseholdRepository,
@@ -40,6 +41,7 @@ import type {
 import {
   InMemoryAttachmentRepository,
   InMemoryCategoryRepository,
+  InMemoryExpenseItemRepository,
   InMemoryExpenseRepository,
   InMemoryHouseholdRepository,
   InMemoryPaymentMethodRepository,
@@ -54,6 +56,7 @@ import {
 } from '../infrastructure/memory/demoData';
 import { readFileBytes } from '../infrastructure/files/readFileBytes';
 import { SupabaseAttachmentRepository } from '../infrastructure/supabase/SupabaseAttachmentRepository';
+import { SupabaseExpenseItemRepository } from '../infrastructure/supabase/SupabaseExpenseItemRepository';
 import { SupabaseAuthService } from '../infrastructure/supabase/SupabaseAuthService';
 import { SupabasePdfTextExtractor } from '../infrastructure/supabase/SupabasePdfTextExtractor';
 import {
@@ -73,6 +76,7 @@ export interface Repositories {
   templates: RecurringTemplateRepository;
   households: HouseholdRepository;
   attachments: AttachmentRepository;
+  expenseItems: ExpenseItemRepository;
   changeFeed: ExpenseChangeFeed;
   auth: AuthService;
   /** Lectura de PDF (Edge Function); en modo demo no está disponible. */
@@ -108,6 +112,7 @@ function supabaseRepositories(): Repositories {
     templates: new SupabaseRecurringTemplateRepository(db),
     households: new SupabaseHouseholdRepository(db),
     attachments: new SupabaseAttachmentRepository(db),
+    expenseItems: new SupabaseExpenseItemRepository(db),
     changeFeed: new SupabaseExpenseChangeFeed(db),
     auth: new SupabaseAuthService(db),
     pdfExtractor: new SupabasePdfTextExtractor(db, readFileBytes),
@@ -124,6 +129,7 @@ function demoRepositories(): Repositories {
     templates: new InMemoryRecurringTemplateRepository(buildDemoTemplates()),
     households: new InMemoryHouseholdRepository([DEMO_HOUSEHOLD]),
     attachments: new InMemoryAttachmentRepository(),
+    expenseItems: new InMemoryExpenseItemRepository(),
     changeFeed: expenses,
     pdfExtractor: unavailablePdfExtractor,
     auth: {
@@ -172,7 +178,7 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
         repositories.paymentMethods,
       ),
       getMonthlyStatistics: new GetMonthlyStatistics(repositories.expenses, repositories.categories),
-      manageExpense: new ManageExpense(repositories.expenses),
+      manageExpense: new ManageExpense(repositories.expenses, repositories.expenseItems),
       getUpcomingDues: new GetUpcomingDues(repositories.expenses, repositories.categories),
       searchExpenses: new SearchExpenses(repositories.expenses, repositories.categories, repositories.paymentMethods),
       manageCatalog: new ManageCatalog(repositories.categories, repositories.paymentMethods, repositories.templates),
@@ -184,6 +190,7 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
         repositories.categories,
         repositories.paymentMethods,
         manageAttachments,
+        repositories.expenseItems,
       ),
     },
   };
