@@ -3,8 +3,10 @@
  * Se usan en tests y en "modo demo" (cuando no hay credenciales de Supabase),
  * lo que permite probar la app con Expo Go sin backend.
  */
+import type { Attachment, LocalFile } from '../../domain/entities/Attachment';
 import { slugify, type Category } from '../../domain/entities/Category';
 import type { Expense, ExpenseSearchFilters, ExpenseUpdate } from '../../domain/entities/Expense';
+import type { ExpenseItem, ExpenseItemDraft } from '../../domain/entities/ExpenseItem';
 import type { Household, HouseholdMember } from '../../domain/entities/Household';
 import type { PaymentMethod } from '../../domain/entities/PaymentMethod';
 import type {
@@ -14,10 +16,12 @@ import type {
 } from '../../domain/entities/RecurringTemplate';
 import { NotFoundError } from '../../domain/errors';
 import type {
+  AttachmentRepository,
   CategoryDraft,
   CategoryRepository,
   CategoryUpdate,
   ExpenseChangeFeed,
+  ExpenseItemRepository,
   ExpenseRepository,
   HouseholdRepository,
   PaymentMethodRepository,
@@ -124,6 +128,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository, ExpenseChan
       expenseDate: draft.expenseDate,
       period: draft.period,
       dueDate: draft.dueDate ?? null,
+      isEstimated: draft.isEstimated ?? false,
     });
     return { status: 'updated', expense };
   }
@@ -379,5 +384,54 @@ export class InMemoryHouseholdRepository implements HouseholdRepository {
     if (!household) throw new NotFoundError('Hogar', householdId);
     household.inviteCode = Math.random().toString(36).slice(2, 10).toUpperCase().padEnd(8, '0');
     return household.inviteCode;
+  }
+}
+
+/** Demo y tests: el "archivo" queda en la URI local del celular. */
+export class InMemoryAttachmentRepository implements AttachmentRepository {
+  private items: Attachment[] = [];
+  private seq = 0;
+
+  async listForExpense(expenseId: string) {
+    return this.items.filter((a) => a.expenseId === expenseId);
+  }
+
+  async upload(householdId: string, expenseId: string, file: LocalFile, bytes: ArrayBuffer) {
+    const attachment: Attachment = {
+      id: `att-${++this.seq}`,
+      householdId,
+      expenseId,
+      storagePath: file.uri,
+      fileName: file.name,
+      mimeType: file.mimeType,
+      sizeBytes: bytes.byteLength,
+      uploadedBy: 'demo-user',
+      createdAt: new Date().toISOString(),
+    };
+    this.items.push(attachment);
+    return attachment;
+  }
+
+  async remove(attachment: Attachment) {
+    this.items = this.items.filter((a) => a.id !== attachment.id);
+  }
+
+  async viewUrl(attachment: Attachment) {
+    return attachment.storagePath;
+  }
+}
+
+export class InMemoryExpenseItemRepository implements ExpenseItemRepository {
+  private items: ExpenseItem[] = [];
+
+  async listForExpense(expenseId: string) {
+    return this.items.filter((i) => i.expenseId === expenseId).sort((a, b) => a.position - b.position);
+  }
+
+  async replaceForExpense(_householdId: string, expenseId: string, drafts: ExpenseItemDraft[]) {
+    this.items = this.items.filter((i) => i.expenseId !== expenseId);
+    const created = drafts.map((d, position) => ({ ...d, id: newId('item'), expenseId, position }));
+    this.items.push(...created);
+    return created;
   }
 }

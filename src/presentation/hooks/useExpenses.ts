@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { RegisterManualExpenseInput } from '../../application/use-cases/RegisterManualExpense';
-import type { ExpenseStatus, ExpenseUpdate } from '../../domain/entities/Expense';
+import type { ImportConfirmation, ImportPreview } from '../../application/use-cases/ImportStatement';
+import type { LocalFile } from '../../domain/entities/Attachment';
+import type { Expense, ExpenseStatus, ExpenseUpdate } from '../../domain/entities/Expense';
 import type { ComparisonGrouping } from '../../domain/services/ExpenseAnalytics';
 import { Period } from '../../domain/value-objects/Period';
 import { useContainer, useHousehold } from '../providers/AppProviders';
@@ -93,6 +95,11 @@ export function useExpenseMutations() {
         useCases.manageExpense.setStatus(id, status),
       onSuccess: invalidate,
     }),
+    markPaid: useMutation({
+      mutationFn: ({ id, paymentMethodId }: { id: string; paymentMethodId?: string | null }) =>
+        useCases.manageExpense.markPaid(id, paymentMethodId),
+      onSuccess: invalidate,
+    }),
     remove: useMutation({
       mutationFn: (id: string) => useCases.manageExpense.delete(id),
       onSuccess: invalidate,
@@ -118,4 +125,35 @@ export function useAutoPrepareRecurring(period: Period) {
     done.current.add(period.key);
     mutate(period);
   }, [period, mutate]);
+}
+
+/** Detalle del gasto (consumos de un resumen de tarjeta importado). */
+export function useExpenseItems(expense: Pick<Expense, 'id' | 'sourceType'> | null | undefined) {
+  const { useCases } = useContainer();
+  const household = useHousehold();
+  return useQuery({
+    queryKey: [...keys.all(household.id), 'items', expense?.id ?? ''],
+    queryFn: () => useCases.manageExpense.items(expense!.id),
+    enabled: expense?.sourceType === 'pdf_parser',
+  });
+}
+
+/** Importar una factura o resumen en PDF: leer (preview) y cargar lo elegido (confirm). */
+export function useImportStatement() {
+  const { useCases } = useContainer();
+  const household = useHousehold();
+  const queryClient = useQueryClient();
+  return {
+    preview: useMutation({
+      mutationFn: (file: LocalFile) => useCases.importStatement.preview(household.id, file),
+    }),
+    confirm: useMutation({
+      mutationFn: ({ preview, confirmation, file }: { preview: ImportPreview; confirmation: ImportConfirmation; file: LocalFile }) =>
+        useCases.importStatement.confirm(household.id, preview, confirmation, file),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: keys.all(household.id) });
+        void queryClient.invalidateQueries({ queryKey: ['attachments', household.id] });
+      },
+    }),
+  };
 }

@@ -3,7 +3,15 @@ import type {
   AdapterValidationResult,
   IngestionContext,
 } from '../../../application/ports/ExpenseIngestionAdapter';
+import type {
+  ParsedStatement,
+  PaymentOption,
+  StatementDetail,
+  StatementItem,
+} from '../../../application/ports/StatementReader';
 import { BaseAutomatedAdapter, type RawStatementItem } from './BaseAutomatedAdapter';
+
+export type { ParsedStatement, PaymentOption, StatementDetail, StatementItem };
 
 export interface PdfParserInput {
   /** URI local (expo-document-picker) o path en Supabase Storage. */
@@ -19,13 +27,30 @@ export interface PdfTextExtractor {
 }
 
 /**
- * Strategy por emisor/proveedor: cada formato de resumen (Tarjeta Naranja,
- * Visa, factura de Edenor...) es un parser independiente y testeable.
+ * Strategy por emisor/proveedor: cada formato (resumen de Tarjeta Naranja,
+ * factura de EPEC...) es un parser independiente y testeable.
  */
 export interface StatementParser {
   readonly issuer: string;
+  /** Nombre para mostrar ("Tarjeta Naranja"). */
+  readonly displayName: string;
   canParse(text: string): boolean;
-  parse(text: string): RawStatementItem[];
+  /** Lanza un Error con mensaje en castellano si el formato cambió y no se puede leer completo. */
+  parse(text: string): ParsedStatement;
+}
+
+export class UnknownPdfError extends Error {
+  constructor(readonly known: string[]) {
+    super(`No reconozco este PDF. Por ahora sé leer: ${known.join(', ')}.`);
+    this.name = 'UnknownPdfError';
+  }
+}
+
+/** Elige el parser que reconoce el texto y lo interpreta. */
+export function parseStatementText(text: string, parsers: readonly StatementParser[], issuer?: string): ParsedStatement {
+  const parser = issuer ? parsers.find((p) => p.issuer === issuer) : parsers.find((p) => p.canParse(text));
+  if (!parser) throw new UnknownPdfError(parsers.map((p) => p.displayName));
+  return parser.parse(text);
 }
 
 export class PdfParserAdapter extends BaseAutomatedAdapter<PdfParserInput> {
@@ -33,7 +58,7 @@ export class PdfParserAdapter extends BaseAutomatedAdapter<PdfParserInput> {
 
   constructor(
     private readonly extractor: PdfTextExtractor,
-    private readonly parsers: readonly StatementParser[],
+    readonly parsers: readonly StatementParser[],
   ) {
     super();
     this.descriptor = {
@@ -47,7 +72,7 @@ export class PdfParserAdapter extends BaseAutomatedAdapter<PdfParserInput> {
         supportsPeriodSelection: false,
         runsServerSide: false,
       },
-      providers: parsers.map((p) => p.issuer),
+      providers: parsers.map((p) => p.displayName),
     };
   }
 
@@ -60,23 +85,18 @@ export class PdfParserAdapter extends BaseAutomatedAdapter<PdfParserInput> {
     return Object.keys(errors).length ? { ok: false, errors } : { ok: true };
   }
 
+  /** Lee el PDF sin guardar nada (para la pantalla de revisión). */
+  async read(input: PdfParserInput, signal?: AbortSignal): Promise<ParsedStatement> {
+    const text = await this.extractor.extractText(input.fileUri, { password: input.password, signal });
+    return parseStatementText(text, this.parsers, input.issuer);
+  }
+
   protected async fetchItems(input: PdfParserInput, context: IngestionContext): Promise<RawStatementItem[]> {
-    const text = await this.extractor.extractText(input.fileUri, {
-      password: input.password,
-      signal: context.signal,
-    });
-    const parser = input.issuer
-      ? this.parsers.find((p) => p.issuer === input.issuer)
-      : this.parsers.find((p) => p.canParse(text));
-    if (!parser) throw new Error('No se reconoce el formato del PDF');
-    return parser.parse(text);
+    const parsed = await this.read(input, context.signal);
+    return parsed.items;
   }
 
-  protected override defaultCategoryHint(): string {
-    return 'tarjetas';
-  }
-
-  protected override referencePrefix(input: PdfParserInput): string {
-    return `pdf.${input.issuer ?? 'auto'}`;
+  protected override referencePrefix(): string {
+    return 'pdf';
   }
 }

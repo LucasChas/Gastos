@@ -49,10 +49,14 @@ npm run db:start
 Copiá `.env.example` a `.env.local` y poné la *Publishable key* que imprime ese comando. Después `npm start`
 como siempre; en Expo Go la app usa sola la IP de tu PC. Otros comandos:
 
-- `npm run db:reset`: rehace la base local con todas las migraciones (borra los datos locales).
+- `npm run db:reset`: rehace la base local con todas las migraciones y vuelve a cargar los datos ficticios.
 - `npm run db:new <nombre>`: crea una migración nueva en `supabase/migrations`.
 - `npm run db:stop`: apaga la base local.
 - Studio (tablas y datos): http://127.0.0.1:44323 · Mails de prueba: http://127.0.0.1:44324
+
+**Datos ficticios** (`supabase/seed.sql`, sólo local): hogar "Casa de prueba" con 18 meses de gastos
+(~40 por mes, inflación simulada, fijos, consumos con Naranja, pendientes y eliminados). Cuentas:
+`vos@cuentasclaras.test` y `mama@cuentasclaras.test`, contraseña `Prueba1234`.
 
 Usa los puertos 44320–44329 (no los 543xx de otros proyectos Supabase). En Windows, si `db:start` falla con
 *"An attempt was made to access a socket in a way forbidden"*, el puerto cae en un rango reservado por
@@ -132,9 +136,9 @@ src/
 ├── di/container.ts
 └── presentation/                # screens/, components/ (charts/), hooks/, providers/, theme/
 supabase/
-├── migrations/20261201000000_init_schema.sql
-├── seed.sql
-└── functions/prepare-monthly-recurring/
+├── migrations/                 # esquema; sólo cambios aditivos
+├── seed.sql                    # datos ficticios, sólo base local
+└── templates/                  # mails de confirmación y recuperación
 ```
 
 ## Patrón Adapter: cómo fluye un gasto
@@ -162,10 +166,37 @@ Los adaptadores **no persisten**. Devuelven `ExpenseDraft` (con `categoryId` o u
 `(household_id, source_type, external_reference_id)`: reimportar el mismo resumen **actualiza** en lugar
 de duplicar, y un gasto borrado no se reimporta.
 
+### Importar facturas y resúmenes en PDF
+
+Pantalla **Importar PDF** (ícono de documento en el Resumen, o Ajustes → Importar PDF). La app manda el
+PDF a la Edge Function `pdf-text` (`supabase/functions/pdf-text`, pdf.js vía `unpdf`), que devuelve el
+texto con las columnas alineadas; no guarda nada. El parser del proveedor
+(`src/adapters/ingestion/automated/parsers/`) lo interpreta y el caso de uso `ImportStatement` propone
+qué cargar: lo ya importado o parecido a algo cargado a mano arranca destildado, y si el mes tiene el gasto
+fijo pre-cargado (estimado) se completa ese gasto en vez de crear otro. El PDF queda adjunto al gasto.
+
+| Proveedor | Qué carga |
+|---|---|
+| Tarjeta Naranja | **Un solo gasto** "Tarjeta Naranja · resumen <mes>" en Tarjetas de Crédito, por lo que se elige pagar (total, Plan Z en 3 o en 2, pago mínimo u otro monto). Los dólares se suman a la cotización del resumen y el gasto queda estimado. Los consumos, cuotas, Plan Z, adicionales, comisión, IVA y sellos se guardan como **detalle** (tabla `expense_items`) y se ven en la pantalla del gasto. Propone quitar las compras ya cargadas a mano con la tarjeta (mismo monto, ±3 días). Avisa si el detalle no suma el total. |
+| Luz EPEC | Total, 1.er vencimiento, kWh y bimestre (en notas) |
+| Personal | Lo facturado en el mes (sin saldo anterior), vencimiento, nº de factura |
+| Starlink | Cargos totales y fecha límite; pagado si "Total adeudado" es 0 |
+| Agua (municipal) | Total y fecha del 1.er vencimiento; pagada si trae el sello del cajero |
+
+Desplegar la función (al pasar a `main`):
+
+```bash
+npx supabase@3.5.0 functions deploy pdf-text --project-ref wmttpotrcefuuobvucje
+```
+
+En local, `npm run db:start` ya la sirve en `http://127.0.0.1:44321/functions/v1/pdf-text`.
+Las pruebas de los parsers usan textos sintéticos (`src/__tests__/fixtures/statements.ts`): los PDF
+reales nunca se suben al repositorio.
+
 ### Agregar un conector nuevo (ej. resumen PDF de Visa)
 
-1. Escribir el parser: `new CardStatementTotalParser('visa', 'Visa', /visa/i)` (o una clase propia
-   que implemente `StatementParser`).
+1. Escribir el parser: un objeto que implemente `StatementParser` (`canParse` + `parse` → `ParsedStatement`)
+   y sumarlo a `STATEMENT_PARSERS` en `parsers/index.ts`.
 2. Implementar el gateway real (`PdfTextExtractor`, `ScrapingGateway`, `BankApiGateway`), normalmente
    llamando a una Edge Function de Supabase (`supabase.functions.invoke(...)`). Las credenciales viven en
    Supabase Vault, nunca en el dispositivo.
@@ -189,16 +220,11 @@ extractor simulado.
 RPCs: `create_household`, `join_household`, `generate_recurring_expenses` (idempotente).
 Realtime habilitado en `expenses` y `recurring_templates`.
 
-### Pre-carga mensual automática (opcional)
+### Pre-carga mensual automática
 
-La app pre-carga los fijos al abrir el mes en curso. Para hacerlo también desde el servidor el día 1:
-
-```bash
-npx supabase functions deploy prepare-monthly-recurring --no-verify-jwt
-npx supabase secrets set CRON_SECRET=<valor-aleatorio>
-```
-
-y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-secret`.
+La app pre-carga los fijos al abrir el mes en curso. Además, la base lo hace sola el **día 1 a las 6:00**
+(hora de Argentina) con `pg_cron` (migración `20261205000000_monthly_preload_cron.sql`, tarea
+`cuentas-claras-precarga-mensual`). Las dos vías son idempotentes: no duplican gastos.
 
 ## Funcionalidades del MVP
 
@@ -227,6 +253,6 @@ y programarla con `pg_cron` + `pg_net` (`0 6 1 * *`) enviando el header `x-cron-
 
 ## Próximos pasos sugeridos
 
-- Implementar gateways reales (Edge Functions) para PDF y scraping; pantalla de "Importar".
+- Implementar gateways reales (Edge Functions) para scraping y bancos.
 - Edición de plantillas recurrentes y categorías propias desde la app.
 - Cache offline (React Query persist / SQLite) para uso sin conexión.
