@@ -26,6 +26,11 @@ export interface RawStatementItem {
   periodKey?: string | null;
   categoryHint?: string;
   status?: 'paid' | 'pending';
+  /** Fecha de pago 'YYYY-MM-DD' si el comprobante ya figura pagado. */
+  paidDate?: string | null;
+  notes?: string | null;
+  /** true si el monto puede cambiar (ej. consumo en dólares). */
+  isEstimated?: boolean;
   raw?: unknown;
 }
 
@@ -71,9 +76,10 @@ export abstract class BaseAutomatedAdapter<TInput> implements ExpenseIngestionAd
         period: item.periodKey ? Period.parse(item.periodKey) : undefined,
         dueDate: item.dueDate ?? null,
         status: item.status ?? 'pending',
+        notes: item.notes ?? null,
         sourceType: this.descriptor.sourceType,
         externalReferenceId: `${this.referencePrefix(input)}:${item.externalId}`,
-        isEstimated: false,
+        isEstimated: item.isEstimated ?? false,
         rawPayload: item.raw,
       });
     });

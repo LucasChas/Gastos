@@ -51,7 +51,20 @@ export class IngestExpenses {
     if (!validation.ok) throw new ValidationError(validation.errors);
 
     const { drafts, warnings } = await adapter.extract(input, context);
-    const resolver = new CategoryResolver(await this.categories.findAll(context.householdId));
+    return this.persist(adapterId, drafts, context.householdId, { onDuplicate, warnings });
+  }
+
+  /**
+   * Valida, normaliza y guarda borradores ya extraídos (también lo usa la
+   * importación de PDF, que deja revisar los ítems antes de guardarlos).
+   */
+  async persist(
+    adapterId: string,
+    drafts: ExpenseDraft[],
+    householdId: string,
+    { onDuplicate = 'update', warnings = [] }: IngestOptions & { warnings?: IngestionWarning[] } = {},
+  ): Promise<IngestionSummary> {
+    const resolver = new CategoryResolver(await this.categories.findAll(householdId));
 
     const summary: IngestionSummary = {
       adapterId,
@@ -78,7 +91,7 @@ export class IngestExpenses {
 
       const persistable: PersistableExpenseDraft = {
         ...draft,
-        householdId: context.householdId,
+        householdId,
         concept: draft.concept.trim(),
         amount: round2(draft.amount),
         categoryId: category.id,
