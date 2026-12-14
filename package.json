@@ -50,5 +50,17 @@
     "db:status": "npx -y supabase@3.5.0 status",
     "db:new": "npx -y supabase@3.5.0 migration new"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "install": {
+      "exclude": [
+        "expo",
+        "expo-file-system",
+        "expo-router",
+        "expo-status-bar",
+        "react-native",
+        "react-native-screens"
+      ]
+    }
+  }
 }

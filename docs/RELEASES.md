@@ -85,7 +85,7 @@ Objetivo: dejar de tipear montos de tarjetas y servicios. Depende de Release 1
 |---|------|------|------|
 | 2.1 | Adjuntar foto o PDF de la factura a un gasto (Supabase Storage) | P1 | M |
 | 2.2 | Pantalla "Importar" y parser del resumen de **Tarjeta Naranja** | P2 | L |
-| 2.3 | Parser de la factura de **luz** | P2 | M |
+| 2.3 | Lectores de facturas: luz **EPEC**, **Personal**, **Starlink** y agua | P2 | M |
 | 2.4 | Pre-carga de gastos fijos desde el servidor el día 1 (Edge Function + cron) | P2 | S |
 | 2.5 | Datos ficticios de varios meses en la base **local** para probar buscadores, estadísticas y rendimiento | P3 | S |
 
@@ -99,7 +99,15 @@ Objetivo: dejar de tipear montos de tarjetas y servicios. Depende de Release 1
 
 Diseño previo (5/12/2026): https://claude.ai/artifact/SMNmqNsqXr5WUZ4YduAAh9 — decisiones D1 a D11.
 
-Entrega: **EAS Update** (los módulos nativos ya van en el APK de Release 1). 2.4 se despliega en Supabase al pasar a `main`.
+**Decisiones tomadas (5/12/2026):** D1 A (todo el hogar ve los comprobantes), D2 A (10 MB, fotos achicadas), D3 A (el comprobante sigue al gasto eliminado/restaurado), D4 B (cada consumo del resumen Naranja; reemplazada el 12/12 por E1–E4, ver abajo), D5 A (sólo la cuota del mes), D6 A (repetidos detectados y destildados), D7–D11 recomendadas (total + 1.er vencimiento + período; completa el gasto fijo pre-cargado; día 1 a las 6:00; 18 meses ficticios; dos usuarios de prueba).
+
+**Proveedores:** Naranja, luz **EPEC**, **Personal** (telefonía), **Starlink** (monto variable) y agua (llega por mail) se importan desde su PDF. Colegios: carga manual. Todo se paga por transferencia, pero el medio de pago se elige **al marcar pagado**. Los PDF llegan por el chat y nunca entran al repositorio.
+
+**Detalles de los lectores (6/12/2026):** las cuotas de Plan Z de compras anteriores ("ZETA NOV/26 2/3") quedan destildadas porque esas compras ya entran completas en su resumen. Los consumos en dólares se pasan a pesos con la cotización del resumen y quedan como **estimados** (el monto puede cambiar al pagar). Personal carga lo del mes, no el saldo anterior. Starlink se debita por Mercado Pago, pero el medio se indica al pagar. En los resúmenes de tarjeta no se adjunta el PDF a cada consumo (serían decenas de copias); en las facturas sí.
+
+**Cambio del resumen Naranja (12/12/2026, reemplaza D4 B):** el resumen ya no se carga como un gasto por consumo. Diseño: https://claude.ai/artifact/SZMEiaANGrDfzWKjwEPJuv. Decisiones: **E1 A** (todo el gasto en Tarjetas de Crédito), **E2 A** (los dólares se suman a la cotización del resumen y el gasto queda estimado), **E3 A** (al importar, propone quitar las compras cargadas a mano con la tarjeta: mismo monto, fecha ±3 días; el usuario confirma y van a Eliminados), **E4 B** (al importar se elige cuánto se paga: total, Plan Z en 3, Plan Z en 2, pago mínimo u otro monto). Los consumos quedan como detalle de sólo lectura en la tabla nueva `expense_items` (migración `20261206000000`), con el PDF adjunto al gasto. Reimportar el mismo resumen actualiza el gasto y reemplaza el detalle.
+
+Entrega: **EAS Update** (los módulos nativos ya van en el APK de Release 1). Al pasar a `main`: migraciones `20261205000000`, `20261205000100` y `20261206000000` en producción y desplegar la Edge Function `pdf-text`, antes de publicar el código.
 
 ---
 
@@ -159,8 +167,8 @@ Entrega: APK nuevo (almacenamiento local).
 | Release | Estado |
 |---------|--------|
 | MVP | Entregado |
-| Release 1 | En entrega: merge a `main` y **APK nuevo** (cambió lo nativo). 1.8 pasa a más adelante |
-| Release 2 | Diseño previo publicado; esperando decisiones |
+| Release 1 | En producción (5/12/2026, actualización publicada). Falta instalar el APK nuevo en los celulares. 1.8 pasa a más adelante |
+| Release 2 | Lista para probar en `develop` (PR desde `release-2`): 2.1 a 2.5, medio de pago al pagar y resumen Naranja como un gasto con detalle |
 | Release 3 | Pendiente |
 | Release 4 | Pendiente |
 | Release 5 | Pendiente |

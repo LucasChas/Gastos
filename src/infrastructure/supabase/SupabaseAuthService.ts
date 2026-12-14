@@ -1,5 +1,6 @@
 import { isAuthError, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { AuthFailure, type AuthFailureCode, type AuthService, type AuthUser } from '../../application/ports/AuthService';
+import { removeFilesOfHouseholdsLeftEmpty } from './SupabaseAttachmentRepository';
 
 const toAuthUser = (u: User | null | undefined): AuthUser | null => (u ? { id: u.id, email: u.email ?? null } : null);
 
@@ -120,6 +121,10 @@ export class SupabaseAuthService implements AuthService {
   }
 
   async deleteAccount() {
+    const { data: session } = await this.db.auth.getSession();
+    const userId = session.session?.user.id;
+    // Si era el único miembro, primero se borran los comprobantes del depósito.
+    if (userId) await removeFilesOfHouseholdsLeftEmpty(this.db, userId).catch(() => undefined);
     const { error } = await this.db.rpc('delete_my_account');
     if (error) {
       throw new AuthFailure(

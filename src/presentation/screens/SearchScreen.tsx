@@ -5,9 +5,10 @@ import type { ExpenseStatus } from '../../domain/entities/Expense';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { categoryIconName, Icon, PAYMENT_METHOD_ICONS } from '../components/Icon';
 import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
+import { usePayPrompt } from '../components/PayPrompt';
 import { Card, Chip, ChipGroup, EmptyState, LoadingView, SegmentedControl, TextField } from '../components/ui';
 import { formatMoney } from '../format';
-import { useCatalog, useExpenseMutations } from '../hooks/useExpenses';
+import { useCatalog } from '../hooks/useExpenses';
 import { useExpenseSearch } from '../hooks/useManagement';
 import { useHousehold, useSelectedPeriod } from '../providers/AppProviders';
 import { makeStyles, spacing, useTheme } from '../theme/theme';
@@ -37,7 +38,7 @@ export function SearchScreen() {
   const household = useHousehold();
   const { period } = useSelectedPeriod();
   const catalog = useCatalog();
-  const { setStatus } = useExpenseMutations();
+  const pay = usePayPrompt(household.currency);
 
   const [text, setText] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -210,9 +211,7 @@ export function SearchScreen() {
                   currency={household.currency}
                   showPeriod={scope === 'all'}
                   onPress={() => router.push(`/expense/${item.expense.id}`)}
-                  onToggleStatus={() =>
-                    setStatus.mutate({ id: item.expense.id, status: item.expense.status === 'paid' ? 'pending' : 'paid' })
-                  }
+                  onToggleStatus={() => pay.toggle(item.expense)}
                 />
               </View>
             ))}
@@ -220,6 +219,7 @@ export function SearchScreen() {
           {data.truncated ? <Text style={s.note}>Se muestran los 500 más recientes. Sumá un filtro para acotar.</Text> : null}
         </Card>
       )}
+      {pay.element}
     </KeyboardAwareScrollView>
   );
 }
