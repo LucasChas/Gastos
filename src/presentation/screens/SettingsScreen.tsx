@@ -8,6 +8,7 @@ import { useMembers, useTemplates } from '../hooks/useManagement';
 import { useContainer, useHousehold, useSession } from '../providers/AppProviders';
 import type { ThemePreference } from '../theme/ThemeProvider';
 import { makeStyles, radius, spacing, useTheme } from '../theme/theme';
+import { AppVersionSettings } from './settings/AppVersionSettings';
 import { RemindersSettings } from './settings/RemindersSettings';
 
 const useStyles = makeStyles((c) => ({
@@ -97,6 +98,8 @@ export function SettingsScreen() {
           );
         })}
       </Card>
+
+      <AppVersionSettings />
 
       {mode === 'supabase' ? (
         <Button label="Cerrar sesión" icon="log-out" variant="danger" onPress={() => repositories.auth.signOut()} />
