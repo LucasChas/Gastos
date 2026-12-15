@@ -1,3 +1,4 @@
+import { BudgetsCard } from '../components/BudgetsCard';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -129,6 +130,8 @@ export function DashboardScreen() {
         ) : (
           <>
             <MonthSummaryCard summary={data.summary} currency={household.currency} />
+
+            <BudgetsCard period={period} currency={household.currency} />
 
             <UpcomingDuesCard currency={household.currency} />
 

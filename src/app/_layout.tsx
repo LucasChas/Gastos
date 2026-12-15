@@ -59,6 +59,8 @@ function RootNavigator() {
           <Stack.Screen name="settings/payment-methods" options={{ title: 'Medios de pago' }} />
           <Stack.Screen name="settings/household" options={{ title: 'Hogar' }} />
           <Stack.Screen name="settings/account" options={{ title: 'Tu cuenta' }} />
+          <Stack.Screen name="settings/export" options={{ title: 'Exportar' }} />
+          <Stack.Screen name="settings/budgets" options={{ title: 'Presupuestos' }} />
         </Stack.Protected>
       </Stack>
       {/* Después del Stack para quedar por encima de las pantallas. */}

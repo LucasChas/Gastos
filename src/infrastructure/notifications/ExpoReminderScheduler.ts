@@ -7,6 +7,8 @@ import type { DueReminder } from '../../domain/services/DueReminders';
 const CHANNEL_ID = 'vencimientos';
 const ID_PREFIX = 'due-';
 
+const BUDGET_CHANNEL_ID = 'presupuestos';
+
 let channelReady: Promise<void> | null = null;
 
 /** Android exige un canal; se crea una sola vez. */
@@ -16,7 +18,15 @@ function ensureChannel(): Promise<void> {
     name: 'Vencimientos',
     description: 'Avisos el día anterior y el día del vencimiento de un gasto',
     importance: AndroidImportance.HIGH,
-  }).then(() => undefined);
+  })
+    .then(() =>
+      Notifications.setNotificationChannelAsync(BUDGET_CHANNEL_ID, {
+        name: 'Presupuestos',
+        description: 'Aviso al llegar al 80 % y al 100 % de un presupuesto',
+        importance: AndroidImportance.DEFAULT,
+      }),
+    )
+    .then(() => undefined);
   return channelReady;
 }
 
@@ -72,6 +82,16 @@ export class ExpoReminderScheduler implements ReminderScheduler {
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.fireAt, channelId: CHANNEL_ID },
       });
     }
+  }
+
+  async notifyNow(title: string, body: string): Promise<void> {
+    if (!this.supported) return;
+    if ((await this.permission()) !== 'granted') return;
+    await ensureChannel();
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, data: { budget: true }, sound: true },
+      trigger: Platform.OS === 'android' ? { channelId: BUDGET_CHANNEL_ID } : null,
+    });
   }
 
   onOpen(listener: (expenseId: string) => void): () => void {

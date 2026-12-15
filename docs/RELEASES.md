@@ -127,7 +127,15 @@ Objetivo: pasar de "cuánto gastamos" a "dónde y cuánto deberíamos gastar".
 - 3.2 — Con inflación alta, comparar montos nominales engaña: ¿mostramos también valores **ajustados por IPC** (INDEC)? ¿Qué preguntas querés poder responder con las estadísticas?
 - 3.3 — ¿Excel, CSV o PDF? ¿Por mes, por año o por rango? ¿Qué columnas?
 
-Entrega: EAS Update.
+Diseño previo (14/12/2026): https://claude.ai/artifact/SoiFQJpRkVfv7XqxjsR1tx — decisiones P1–P6, E1–E3 y X1–X4.
+
+**Decisiones tomadas (15/12/2026, todas las recomendadas):**
+
+- **3.1 Presupuestos:** P1 C (por categoría y un total del mes opcional), P2 A (monto fijo, con sugerencia = promedio de los últimos 3 meses), P3 A (cuentan pagados y pendientes, también los estimados), P4 A (aviso en la app para todos y notificación local en el celular de quien carga el gasto que cruza el 80 % o el 100 %; cada aviso una sola vez por mes), P5 A (las compras con tarjeta siguen en Tarjetas), P6 A (cualquier miembro edita). Un cambio rige desde el mes en curso; los meses anteriores conservan su presupuesto. Tablas `budgets` (versionada por mes) y `budget_alerts` + RPC `claim_budget_alert`.
+- **3.2 Estadísticas:** E1 B (interruptor "En pesos de hoy" con el IPC nacional del INDEC, serie `148.3_INIVELNAL_DICI_M_26` de la API pública de datos.gob.ar; se baja desde la app y se guarda en memoria 12 h, sin tabla nueva; si falla se muestran montos nominales con aviso), E2 A (por miembro = quién cargó el gasto; los automáticos aparte), E3 a–c (año vs. año anterior en los mismos meses, categorías que crecieron más que la inflación, mismo mes del año anterior).
+- **3.3 Exportar:** X1 B (Excel, con CSV como alternativa), X2 C (un mes, un año o un rango), X3 A (hoja aparte con el detalle de los resúmenes), X4 B (link de descarga que se abre en el navegador y vence en 1 hora; bucket privado `exports`, los archivos de más de 1 hora se borran en la siguiente exportación).
+
+Entrega: **EAS Update** (sin dependencias nativas nuevas; `fflate` es JavaScript puro). Al pasar a `main`: migración `20261215000000` en producción antes de publicar el código.
 
 ---
 
@@ -168,7 +176,7 @@ Entrega: APK nuevo (almacenamiento local).
 |---------|--------|
 | MVP | Entregado |
 | Release 1 | En producción (5/12/2026, actualización publicada). Falta instalar el APK nuevo en los celulares. 1.8 pasa a más adelante |
-| Release 2 | Lista para probar en `develop` (PR desde `release-2`): 2.1 a 2.5, medio de pago al pagar y resumen Naranja como un gasto con detalle |
-| Release 3 | Pendiente |
+| Release 2 | En producción (14/12/2026): migraciones aplicadas, Edge Function `pdf-text` desplegada y actualización publicada |
+| Release 3 | Lista para probar en `develop` (PR desde `release-3`): 3.1 presupuestos, 3.2 estadísticas anuales con IPC y 3.3 exportar. Falta migración `20261215000000` en producción al pasar a `main` |
 | Release 4 | Pendiente |
 | Release 5 | Pendiente |
