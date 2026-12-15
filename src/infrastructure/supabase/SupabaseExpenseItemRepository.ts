@@ -37,6 +37,21 @@ export class SupabaseExpenseItemRepository implements ExpenseItemRepository {
     return (data as ExpenseItemRow[]).map(toItem);
   }
 
+  async listForExpenses(expenseIds: string[]): Promise<ExpenseItem[]> {
+    const out: ExpenseItem[] = [];
+    // De a 100 ids para no pasar el largo máximo de la URL.
+    for (let i = 0; i < expenseIds.length; i += 100) {
+      const { data, error } = await this.db
+        .from('expense_items')
+        .select('*')
+        .in('expense_id', expenseIds.slice(i, i + 100))
+        .order('position');
+      if (error) throw new Error(error.message);
+      out.push(...(data as ExpenseItemRow[]).map(toItem));
+    }
+    return out;
+  }
+
   async replaceForExpense(householdId: string, expenseId: string, items: ExpenseItemDraft[]): Promise<ExpenseItem[]> {
     const removed = await this.db.from('expense_items').delete().eq('expense_id', expenseId);
     if (removed.error) throw new Error(removed.error.message);

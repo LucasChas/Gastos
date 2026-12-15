@@ -4,6 +4,7 @@
  * lo que permite probar la app con Expo Go sin backend.
  */
 import type { Attachment, LocalFile } from '../../domain/entities/Attachment';
+import type { Budget } from '../../domain/entities/Budget';
 import { slugify, type Category } from '../../domain/entities/Category';
 import type { Expense, ExpenseSearchFilters, ExpenseUpdate } from '../../domain/entities/Expense';
 import type { ExpenseItem, ExpenseItemDraft } from '../../domain/entities/ExpenseItem';
@@ -17,6 +18,7 @@ import type {
 import { NotFoundError } from '../../domain/errors';
 import type {
   AttachmentRepository,
+  BudgetRepository,
   CategoryDraft,
   CategoryRepository,
   CategoryUpdate,
@@ -428,10 +430,43 @@ export class InMemoryExpenseItemRepository implements ExpenseItemRepository {
     return this.items.filter((i) => i.expenseId === expenseId).sort((a, b) => a.position - b.position);
   }
 
+  async listForExpenses(expenseIds: string[]) {
+    const ids = new Set(expenseIds);
+    return this.items.filter((i) => ids.has(i.expenseId)).sort((a, b) => a.position - b.position);
+  }
+
   async replaceForExpense(_householdId: string, expenseId: string, drafts: ExpenseItemDraft[]) {
     this.items = this.items.filter((i) => i.expenseId !== expenseId);
     const created = drafts.map((d, position) => ({ ...d, id: newId('item'), expenseId, position }));
     this.items.push(...created);
     return created;
+  }
+}
+
+export class InMemoryBudgetRepository implements BudgetRepository {
+  private budgets: Budget[] = [];
+  private readonly alerts = new Set<string>();
+
+  async findAll(householdId: string) {
+    return this.budgets.filter((b) => b.householdId === householdId).map((b) => ({ ...b }));
+  }
+
+  async set(householdId: string, categoryId: string | null, amount: number | null, from: Period) {
+    const same = (b: Budget) => b.householdId === householdId && b.categoryId === categoryId && b.validFrom.equals(from);
+    const existing = this.budgets.find(same);
+    if (existing) {
+      existing.amount = amount;
+      return { ...existing };
+    }
+    const created: Budget = { id: newId('bud'), householdId, categoryId, amount, validFrom: from };
+    this.budgets.push(created);
+    return { ...created };
+  }
+
+  async claimAlert(householdId: string, key: string, period: Period, threshold: 80 | 100) {
+    const id = `${householdId}|${key}|${period.key}|${threshold}`;
+    if (this.alerts.has(id)) return false;
+    this.alerts.add(id);
+    return true;
   }
 }

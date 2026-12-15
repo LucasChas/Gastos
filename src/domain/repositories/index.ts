@@ -3,6 +3,7 @@
  * la infraestructura las implementa — Supabase, memoria, SQLite offline, etc.).
  */
 import type { Attachment, LocalFile } from '../entities/Attachment';
+import type { Budget } from '../entities/Budget';
 import type { ExpenseItem, ExpenseItemDraft } from '../entities/ExpenseItem';
 import type { Category } from '../entities/Category';
 import type { Expense, ExpenseDraft, ExpenseSearchFilters, ExpenseUpdate } from '../entities/Expense';
@@ -118,6 +119,20 @@ export interface AttachmentRepository {
 /** Detalle de un gasto (consumos de un resumen de tarjeta). */
 export interface ExpenseItemRepository {
   listForExpense(expenseId: string): Promise<ExpenseItem[]>;
+  /** Detalle de varios gastos a la vez (exportar). */
+  listForExpenses(expenseIds: string[]): Promise<ExpenseItem[]>;
   /** Reemplaza todo el detalle (reimportar el mismo resumen no duplica renglones). */
   replaceForExpense(householdId: string, expenseId: string, items: ExpenseItemDraft[]): Promise<ExpenseItem[]>;
+}
+
+/** Presupuestos del hogar (3.1). */
+export interface BudgetRepository {
+  findAll(householdId: string): Promise<Budget[]>;
+  /** Fija (o quita, con `amount` null) el presupuesto desde ese mes en adelante. */
+  set(householdId: string, categoryId: string | null, amount: number | null, from: Period): Promise<Budget>;
+  /**
+   * Reserva el aviso de un umbral para el mes: true sólo la primera vez (aunque
+   * lo pidan dos celulares a la vez), así cada aviso sale una sola vez.
+   */
+  claimAlert(householdId: string, key: string, period: Period, threshold: 80 | 100): Promise<boolean>;
 }

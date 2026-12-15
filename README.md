@@ -215,9 +215,12 @@ extractor simulado.
 | `recurring_templates` | Gastos fijos mensuales; `use_last_amount`, `preferred_source`, `source_config` |
 | `expenses` | Gasto: `period` (mes imputado), `status`, `source_type`, `external_reference_id`, `raw_payload`, `is_estimated`, soft delete |
 | `ingestion_runs` | Bitácora de ejecuciones de conectores automáticos |
+| `budgets` | Presupuesto por categoría (o total con `category_id NULL`), versionado por mes (`valid_from`); `amount NULL` = sin presupuesto |
+| `budget_alerts` | Avisos del 80 % / 100 % ya enviados (uno por hogar, presupuesto, mes y umbral) |
 | `v_monthly_category_totals` | Vista agregada por hogar / mes / categoría |
 
-RPCs: `create_household`, `join_household`, `generate_recurring_expenses` (idempotente).
+RPCs: `create_household`, `join_household`, `generate_recurring_expenses` (idempotente), `claim_budget_alert`.
+Buckets privados: `receipts` (comprobantes) y `exports` (exportaciones, se borran a la hora).
 Realtime habilitado en `expenses` y `recurring_templates`.
 
 ### Pre-carga mensual automática
@@ -250,6 +253,15 @@ La app pre-carga los fijos al abrir el mes en curso. Además, la base lo hace so
   cuándo, restaurar) y cuenta (nombre, cambiar contraseña, borrar cuenta).
 - **Apariencia**: modo Sistema / Claro / Oscuro (Ajustes), recordado entre sesiones. Iconografía de línea
   (Feather, `@expo/vector-icons`) en lugar de emojis; el campo `categories.icon` guarda el nombre del ícono.
+
+- **Presupuestos** (Ajustes › Presupuestos): monto por categoría y total del mes, con sugerencia del
+  promedio de 3 meses. Tarjeta en el Resumen con barras y avisos al 80 % y al 100 %; notificación local
+  a quien carga el gasto que cruza el umbral (una vez por mes).
+- **Estadísticas por año**: selector Mes/Año, total del año vs. el anterior en los mismos meses, barras
+  por mes, categorías que más crecieron, mismo mes del año anterior y gasto por miembro (quién lo cargó).
+  Interruptor **"En pesos de hoy"** con el IPC del INDEC (API pública de datos.gob.ar).
+- **Exportar** (Ajustes › Exportar): Excel o CSV de un mes, un año o un rango, con hoja de detalle de
+  resúmenes. Se descarga desde un link que vence en 1 hora.
 
 ## Próximos pasos sugeridos
 

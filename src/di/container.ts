@@ -24,12 +24,22 @@ import { SearchExpenses } from '../application/use-cases/SearchExpenses';
 import { ManageExpense } from '../application/use-cases/ManageExpense';
 import { ManageAttachments } from '../application/use-cases/ManageAttachments';
 import { ImportStatement } from '../application/use-cases/ImportStatement';
+import { ExportExpenses } from '../application/use-cases/ExportExpenses';
+import { ManageBudgets } from '../application/use-cases/ManageBudgets';
+import { GetYearStatistics } from '../application/use-cases/GetYearStatistics';
+import type { PriceIndexSource } from '../application/ports/PriceIndexSource';
+import { DatosGobArPriceIndex } from '../infrastructure/http/DatosGobArPriceIndex';
+import { SupabaseBudgetRepository } from '../infrastructure/supabase/SupabaseBudgetRepository';
+import type { ExportStore } from '../application/ports/ExportStore';
+import { spreadsheetEncoder } from '../infrastructure/files/xlsx';
+import { SupabaseExportStore } from '../infrastructure/supabase/SupabaseExportStore';
 import type { ReminderScheduler } from '../application/ports/ReminderScheduler';
 import { ExpoReminderScheduler } from '../infrastructure/notifications/ExpoReminderScheduler';
 import { PrepareRecurringExpenses } from '../application/use-cases/PrepareRecurringExpenses';
 import { RegisterManualExpense } from '../application/use-cases/RegisterManualExpense';
 import type {
   AttachmentRepository,
+  BudgetRepository,
   CategoryRepository,
   ExpenseItemRepository,
   ExpenseChangeFeed,
@@ -40,6 +50,7 @@ import type {
 } from '../domain/repositories';
 import {
   InMemoryAttachmentRepository,
+  InMemoryBudgetRepository,
   InMemoryCategoryRepository,
   InMemoryExpenseItemRepository,
   InMemoryExpenseRepository,
@@ -77,10 +88,13 @@ export interface Repositories {
   households: HouseholdRepository;
   attachments: AttachmentRepository;
   expenseItems: ExpenseItemRepository;
+  budgets: BudgetRepository;
   changeFeed: ExpenseChangeFeed;
   auth: AuthService;
   /** Lectura de PDF (Edge Function); en modo demo no está disponible. */
   pdfExtractor: PdfTextExtractor;
+  /** Archivos exportados con link de descarga; en modo demo no está disponible. */
+  exportStore: ExportStore;
 }
 
 export interface Container {
@@ -99,8 +113,13 @@ export interface Container {
     manageCatalog: ManageCatalog;
     manageAttachments: ManageAttachments;
     importStatement: ImportStatement;
+    exportExpenses: ExportExpenses;
+    manageBudgets: ManageBudgets;
+    getYearStatistics: GetYearStatistics;
   };
   reminders: ReminderScheduler;
+  /** IPC del INDEC para "en pesos de hoy" (también en modo demo: es una API pública). */
+  priceIndex: PriceIndexSource;
 }
 
 function supabaseRepositories(): Repositories {
@@ -113,9 +132,11 @@ function supabaseRepositories(): Repositories {
     households: new SupabaseHouseholdRepository(db),
     attachments: new SupabaseAttachmentRepository(db),
     expenseItems: new SupabaseExpenseItemRepository(db),
+    budgets: new SupabaseBudgetRepository(db),
     changeFeed: new SupabaseExpenseChangeFeed(db),
     auth: new SupabaseAuthService(db),
     pdfExtractor: new SupabasePdfTextExtractor(db, readFileBytes),
+    exportStore: new SupabaseExportStore(db),
   };
 }
 
@@ -130,8 +151,14 @@ function demoRepositories(): Repositories {
     households: new InMemoryHouseholdRepository([DEMO_HOUSEHOLD]),
     attachments: new InMemoryAttachmentRepository(),
     expenseItems: new InMemoryExpenseItemRepository(),
+    budgets: new InMemoryBudgetRepository(),
     changeFeed: expenses,
     pdfExtractor: unavailablePdfExtractor,
+    exportStore: {
+      save: async () => {
+        throw new Error('Para exportar hace falta la conexión con Supabase.');
+      },
+    },
     auth: {
       getUser: async () => demoUser,
       onChange: () => () => {},
@@ -166,6 +193,7 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
   return {
     mode,
     reminders: new ExpoReminderScheduler(),
+    priceIndex: new DatosGobArPriceIndex(),
     repositories,
     adapters,
     useCases: {
@@ -192,6 +220,17 @@ export function buildContainer(repositories: Repositories, mode: Container['mode
         manageAttachments,
         repositories.expenseItems,
       ),
+      exportExpenses: new ExportExpenses(
+        repositories.expenses,
+        repositories.categories,
+        repositories.paymentMethods,
+        repositories.households,
+        repositories.expenseItems,
+        spreadsheetEncoder,
+        repositories.exportStore,
+      ),
+      manageBudgets: new ManageBudgets(repositories.budgets, repositories.expenses, repositories.categories),
+      getYearStatistics: new GetYearStatistics(repositories.expenses, repositories.categories, repositories.households),
     },
   };
 }

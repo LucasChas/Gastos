@@ -8,6 +8,8 @@ export interface ReminderScheduler {
   requestPermission(): Promise<NotificationPermission>;
   /** Reemplaza todos los avisos de vencimiento programados por estos. */
   sync(reminders: DueReminder[]): Promise<void>;
+  /** Muestra un aviso ahora (presupuestos). Sin permiso o en web, no hace nada. */
+  notifyNow(title: string, body: string): Promise<void>;
   /** Se llama cuando la persona toca un aviso; devuelve la función para desuscribirse. */
   onOpen(listener: (expenseId: string) => void): () => void;
 }

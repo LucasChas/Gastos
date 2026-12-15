@@ -51,6 +51,8 @@ export function SettingsScreen() {
 
   const menu: { icon: IconName; title: string; subtitle: string; href: Href }[] = [
     { icon: 'file-text', title: 'Importar PDF', subtitle: 'Factura de luz, agua, celular, internet o resumen de tarjeta', href: '/import' },
+    { icon: 'target', title: 'Presupuestos', subtitle: 'Límite por categoría y del mes, con avisos al 80 % y 100 %', href: '/settings/budgets' },
+    { icon: 'download', title: 'Exportar', subtitle: 'Excel o CSV de un mes, un año o un rango', href: '/settings/export' },
     { icon: 'repeat', title: 'Gastos fijos', subtitle: `${plural(activeTemplates, 'activo', 'activos')} · editar, pausar o dar de baja`, href: '/settings/recurring' },
     { icon: 'grid', title: 'Categorías', subtitle: ownCategories ? `${plural(ownCategories, 'propia', 'propias')} · editar y archivar` : 'Sumar subcategorías propias', href: '/settings/categories' },
     { icon: 'credit-card', title: 'Medios de pago', subtitle: `${plural(methods, 'activo', 'activos')} · vencimiento de tarjetas`, href: '/settings/payment-methods' },
